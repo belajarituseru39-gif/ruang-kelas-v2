@@ -9,6 +9,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js" defer></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js" defer></script>
 <style>
 /* =========================================================
    1. DESIGN TOKENS & RESET
@@ -2420,7 +2421,8 @@ function viewAttendance() {
         <p>Presensi khusus per jam pelajaran (JP) untuk ${esc(sub?.name || '')} — lengkap dengan status <strong>Dispensasi (D)</strong> bagi murid kegiatan sekolah.</p>
       </div>
       <div class="page-actions">
-        <button type="button" class="btn" data-action="export-attendance-csv">↓ Ekspor Rekap CSV</button>
+        <button type="button" class="btn" data-action="export-attendance-excel">↓ Ekspor Excel (.xlsx)</button>
+        <button type="button" class="btn" data-action="export-attendance-csv">↓ CSV</button>
         <button type="button" class="btn btn-primary" data-action="open-add-session">+ Pertemuan Baru</button>
       </div>
     </div>
@@ -2564,7 +2566,8 @@ function viewAssessments() {
       <div class="page-actions">
         <button type="button" class="btn" data-action="open-subject-weights">Atur Bobot &amp; KKTP</button>
         <button type="button" class="btn btn-soft" data-action="open-import-scores">↑ Impor Nilai</button>
-        <button type="button" class="btn" data-action="export-scores-csv">↓ Ekspor Nilai CSV</button>
+        <button type="button" class="btn" data-action="export-scores-excel">↓ Excel (.xlsx)</button>
+        <button type="button" class="btn" data-action="export-scores-csv">↓ CSV</button>
         <button type="button" class="btn btn-primary" data-action="open-add-assessment">+ Tambah Kolom Asesmen</button>
       </div>
     </div>
@@ -3039,7 +3042,7 @@ function viewReports() {
       </div>
       <div class="page-actions">
         <button type="button" class="btn" data-action="copy-erapor-tsv">📋 Salin Format e-Rapor</button>
-        <button type="button" class="btn" data-action="export-report-excel">↓ Unduh Excel (.xls)</button>
+        <button type="button" class="btn" data-action="export-report-excel">↓ Unduh Excel (.xlsx)</button>
         <button type="button" class="btn btn-primary" data-action="print-page">🖨 Cetak / PDF</button>
       </div>
     </div>
@@ -3251,13 +3254,13 @@ function renderExportTab(cls, sub) {
   return `
     <div class="grid-3">
       <div class="card">
-        <h3 style="margin-bottom:6px">1. File Excel Leger (.xls)</h3>
-        <p style="font-size:0.84rem;color:var(--ink-secondary);margin-bottom:14px">Unduh tabel leger rapi untuk <strong>${esc(sub?.name || '')}</strong> kelas <strong>${esc(cls?.name || '')}</strong> lengkap dengan nilai akhir (${stsLabel}) dan deskripsi rapor. Bisa dibuka di Excel / LibreOffice / Google Sheets.</p>
+        <h3 style="margin-bottom:6px">1. File Excel Leger (.xlsx)</h3>
+        <p style="font-size:0.84rem;color:var(--ink-secondary);margin-bottom:14px">Unduh workbook leger rapi (2 sheet: <strong>Leger</strong> &amp; <strong>Rincian Nilai</strong>) untuk <strong>${esc(sub?.name || '')}</strong> kelas <strong>${esc(cls?.name || '')}</strong> dengan nilai bertipe angka asli (${stsLabel}), rumus rata-rata otomatis, dan tata letak siap cetak.</p>
         <button type="button" class="btn btn-primary" data-action="export-report-excel">↓ Unduh Leger Excel</button>
       </div>
       <div class="card">
         <h3 style="margin-bottom:6px">2. File CSV Siap Olah (.csv)</h3>
-        <p style="font-size:0.84rem;color:var(--ink-secondary);margin-bottom:14px">Format CSV UTF-8 dengan kolom NISN, Nama, Formatif, SLM, ${stsLabel}, Nilai Akhir, Predikat, dan Deskripsi Capaian Kompetensi untuk diimpor ke aplikasi wali kelas atau e-Rapor.</p>
+        <p style="font-size:0.84rem;color:var(--ink-secondary);margin-bottom:14px">Format CSV UTF-8 dengan angka murni pada kolom Formatif, SLM, ${stsLabel}, Nilai Akhir, dan Kehadiran (%) beserta Predikat dan Deskripsi Capaian Kompetensi.</p>
         <button type="button" class="btn btn-soft" data-action="export-report-csv">↓ Unduh CSV Leger</button>
       </div>
       <div class="card">
@@ -3271,12 +3274,12 @@ function renderExportTab(cls, sub) {
       <div class="card-head" style="margin-bottom:8px">
         <div>
           <h3>Template &amp; Impor Nilai · ${esc(sub?.name || '')} (${esc(cls?.name || '')})</h3>
-          <small>Olah nilai terlebih dahulu di Excel / Google Sheets, lalu impor kembali ke Ruang Kelas tanpa mengetik ulang.</small>
+          <small>Olah nilai terlebih dahulu di Excel / Google Sheets (NISN terkunci teks &amp; sel nilai tervalidasi angka 0–100), lalu impor kembali tanpa mengetik ulang.</small>
         </div>
       </div>
       <div style="display:flex;gap:8px;flex-wrap:wrap">
         <button type="button" class="btn btn-primary" data-action="open-import-scores">↑ Impor Nilai (Excel / CSV / Tempel)</button>
-        <button type="button" class="btn" data-action="download-score-template-excel">↓ Unduh Template Excel (.xls)</button>
+        <button type="button" class="btn" data-action="download-score-template-excel">↓ Unduh Template Excel (.xlsx)</button>
         <button type="button" class="btn" data-action="download-score-template-csv">↓ Unduh Template CSV</button>
       </div>
     </div>
@@ -4060,15 +4063,15 @@ function downloadScoreTemplateCSV() {
       st.nis || '',
       st.nisn || '',
       st.name,
-      ...cols.map(c => c.id ? (data.scores[st.id]?.[c.id] ?? '') : '')
+      ...cols.map(c => c.id ? formatCsvNumber(data.scores[st.id]?.[c.id]) : '')
     ].map(csvCell).join(','));
   });
-  const fname = `Template_Nilai_${(sub?.code || 'MAPEL')}_${(cls?.name || 'KELAS').replace(/\s+/g, '')}.csv`;
+  const fname = `Template_Nilai_${safeFileName(sub?.code || 'MAPEL')}_${safeFileName(cls?.name || 'KELAS')}.csv`;
   downloadBlob('\uFEFF' + lines.join('\r\n'), fname, 'text/csv;charset=utf-8');
   toast(`Template ${fname} berhasil diunduh.`);
 }
 
-function downloadScoreTemplateExcel() {
+async function downloadScoreTemplateExcel() {
   const cls = getClass();
   const sub = getSubject();
   const students = getStudents(ui.classId);
@@ -4078,39 +4081,103 @@ function downloadScoreTemplateExcel() {
   }
   const existingAs = getAssessments(ui.classId, ui.subjectId);
   const defaultCols = [
-    { id: '', title: 'Formatif 1' },
-    { id: '', title: 'SLM 1' },
-    { id: '', title: 'SLM 2' },
-    ...(hasSTS(sub) ? [{ id: '', title: 'STS' }] : []),
-    { id: '', title: 'SAS' }
+    { id: '', title: 'Formatif 1', category: 'formatif' },
+    { id: '', title: 'SLM 1', category: 'slm' },
+    { id: '', title: 'SLM 2', category: 'slm' },
+    ...(hasSTS(sub) ? [{ id: '', title: 'STS', category: 'sts' }] : []),
+    { id: '', title: 'SAS', category: 'sas' }
   ];
   const cols = existingAs.length ? existingAs : defaultCols;
+  const baseName = `Template_Nilai_${safeFileName(sub?.code || 'MAPEL')}_${safeFileName(cls?.name || 'KELAS')}`;
+
+  const allExistingVals = [];
+  students.forEach(st => cols.forEach(c => {
+    if (c.id) {
+      const n = toNumOrNull(data.scores[st.id]?.[c.id]);
+      if (n !== null) allExistingVals.push(n);
+    }
+  }));
+  const scoreFmt = hasFraction(allExistingVals) ? '0.0' : '0';
+
+  if (isExcelJSReady()) {
+    try {
+      const wb = createStyledWorkbook();
+      const ws = wb.addWorksheet(safeSheetName(`Template ${sub?.code || 'Nilai'}`), {
+        views: [{ state: 'frozen', xSplit: 4, ySplit: 4 }],
+        pageSetup: getLandscapePageSetup()
+      });
+
+      const lastCol = 4 + cols.length;
+      const widths = [6, 12, 15, 28, ...cols.map(c => Math.max(13, Math.min(20, c.title.length + 4)))];
+      ws.columns = widths.map(width => ({ width }));
+
+      addExcelBanner(
+        ws,
+        lastCol,
+        `TEMPLATE IMPOR NILAI · ${(sub?.name || '').toUpperCase()} (${cls?.name || ''})`,
+        `${data.settings.schoolName} · Semester ${data.settings.semester} ${data.settings.academicYear} · KKTP ${sub?.kktp ?? 75}`,
+        'Petunjuk: Jangan ubah kolom NISN atau Nama Murid. Isi kolom nilai dengan angka 0–100 (tanpa teks atau simbol).'
+      );
+
+      // Baris 4: Header (tetap dalam 10 baris pertama agar terdeteksi otomatis saat impor ulang)
+      const headerRow = ws.getRow(4);
+      headerRow.height = 30;
+      const headers = ['No', 'NIS', 'NISN', 'Nama Murid', ...cols.map(c => c.title)];
+      headers.forEach((h, i) => styleHeaderCell(headerRow.getCell(i + 1), h));
+
+      students.forEach((st, idx) => {
+        const r = ws.getRow(5 + idx);
+        r.height = 20;
+        const zebra = idx % 2 === 1;
+        styleDataCell(r.getCell(1), idx + 1, { align: 'center', numFmt: '0', zebra });
+        styleDataCell(r.getCell(2), st.nis || '', { align: 'center', numFmt: '@', zebra });
+        styleDataCell(r.getCell(3), st.nisn || '', { align: 'center', numFmt: '@', zebra });
+        styleDataCell(r.getCell(4), st.name, { align: 'left', zebra, bold: true });
+
+        cols.forEach((c, ci) => {
+          const val = c.id ? toNumOrNull(data.scores[st.id]?.[c.id]) : null;
+          const cell = r.getCell(5 + ci);
+          styleDataCell(cell, val, { align: 'center', numFmt: scoreFmt, zebra, fill: 'FFFFFFFF' });
+          cell.dataValidation = {
+            type: 'decimal',
+            operator: 'between',
+            allowBlank: true,
+            formulae: [0, 100],
+            showErrorMessage: true,
+            errorTitle: 'Format Nilai Tidak Valid',
+            error: 'Masukkan angka antara 0 sampai 100.'
+          };
+        });
+      });
+
+      const buf = await wb.xlsx.writeBuffer();
+      downloadBlob(buf, `${baseName}.xlsx`, XLSX_MIME);
+      toast(`Template ${baseName}.xlsx berhasil diunduh.`);
+      return;
+    } catch (err) {
+      console.warn('ExcelJS template gagal, beralih ke fallback .xls:', err);
+    }
+  }
+
+  // Fallback luring: HTML .xls dengan tipe angka eksplisit (x:num + mso-number-format)
   const bodyRows = students.map((st, i) => `
-    <tr>
-      <td align="center">${i + 1}</td>
-      <td style="mso-number-format:'\\@'">${esc(st.nis || '')}</td>
-      <td style="mso-number-format:'\\@'">${esc(st.nisn || '')}</td>
-      <td>${esc(st.name)}</td>
-      ${cols.map(c => `<td align="center">${c.id ? esc(data.scores[st.id]?.[c.id] ?? '') : ''}</td>`).join('')}
+    <tr class="${i % 2 === 1 ? 'alt' : ''}">
+      ${xlsNumCell(i + 1, '0', 'center')}
+      ${xlsTextCell(st.nis || '', 'center', true)}
+      ${xlsTextCell(st.nisn || '', 'center', true)}
+      <td class="bold">${esc(st.name)}</td>
+      ${cols.map(c => xlsNumCell(c.id ? toNumOrNull(data.scores[st.id]?.[c.id]) : null, scoreFmt, 'center')).join('')}
     </tr>
   `).join('');
-  const html = `
-    <html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel">
-    <head><meta charset="utf-8"></head>
-    <body>
-      <h3>TEMPLATE IMPOR NILAI · ${esc((sub?.name || '').toUpperCase())} (${esc(cls?.name || '')})</h3>
-      <p>Petunjuk: Jangan ubah kolom NISN atau Nama Murid agar pencocokan otomatis tetap akurat. Isi skor 0–100.</p>
-      <table border="1" cellspacing="0" cellpadding="5">
-        <thead style="background:#0f766e;color:#ffffff;font-weight:bold">
-          <tr><th>No</th><th>NIS</th><th>NISN</th><th>Nama Murid</th>${cols.map(c => `<th>${esc(c.title)}</th>`).join('')}</tr>
-        </thead>
-        <tbody>${bodyRows}</tbody>
-      </table>
-    </body></html>
-  `;
-  const fname = `Template_Nilai_${(sub?.code || 'MAPEL')}_${(cls?.name || 'KELAS').replace(/\s+/g, '')}.xls`;
-  downloadBlob('\uFEFF' + html, fname, 'application/vnd.ms-excel;charset=utf-8');
-  toast(`Template ${fname} berhasil diunduh.`);
+  const html = wrapXlsDocument(
+    `TEMPLATE IMPOR NILAI · ${(sub?.name || '').toUpperCase()} (${cls?.name || ''})`,
+    `${data.settings.schoolName} · Semester ${data.settings.semester} ${data.settings.academicYear} · Isi nilai dengan angka 0–100.`,
+    [6, 12, 15, 28, ...cols.map(() => 14)],
+    `<tr><th>No</th><th>NIS</th><th>NISN</th><th>Nama Murid</th>${cols.map(c => `<th>${esc(c.title)}</th>`).join('')}</tr>`,
+    bodyRows
+  );
+  downloadBlob('\uFEFF' + html, `${baseName}.xls`, XLS_MIME);
+  toast(`Template ${baseName}.xls berhasil diunduh (mode luring).`);
 }
 
 function openImportScoresModal() {
@@ -4153,7 +4220,7 @@ function openImportScoresModal() {
             <button type="button" class="tab-btn" data-imp-mode="single">Satu Kolom Cepat</button>
           </div>
           <div style="display:flex;gap:6px;flex-wrap:wrap">
-            <button type="button" class="btn btn-sm" id="imp-dl-xls">↓ Template .xls</button>
+            <button type="button" class="btn btn-sm" id="imp-dl-xls">↓ Template .xlsx</button>
             <button type="button" class="btn btn-sm" id="imp-dl-csv">↓ Template .csv</button>
           </div>
         </div>
@@ -4953,8 +5020,622 @@ function openSubjectModal(existing = null) {
 }
 
 /* =========================================================
-   18. EKSPOR CSV, EXCEL (.xls), TSV e-RAPOR & JSON
+   18. EKSPOR EXCEL (.xlsx RAPI & ANGKA ASLI), CSV, TSV & JSON
    ========================================================= */
+const XLSX_MIME = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+const XLS_MIME = 'application/vnd.ms-excel;charset=utf-8';
+
+const XL_BORDER = {
+  top: { style: 'thin', color: { argb: 'FFCBD5E1' } },
+  left: { style: 'thin', color: { argb: 'FFCBD5E1' } },
+  bottom: { style: 'thin', color: { argb: 'FFCBD5E1' } },
+  right: { style: 'thin', color: { argb: 'FFCBD5E1' } }
+};
+
+function toNumOrNull(val) {
+  if (val === undefined || val === null || val === '') return null;
+  const n = typeof val === 'number' ? val : Number(String(val).trim().replace(',', '.'));
+  return Number.isFinite(n) ? n : null;
+}
+
+function hasFraction(values) {
+  return (values || []).some(v => typeof v === 'number' && Number.isFinite(v) && Math.abs(v - Math.round(v)) > 1e-6);
+}
+
+function roundNum(val, decimals = 1) {
+  if (val === null || val === undefined || !Number.isFinite(val)) return null;
+  const f = Math.pow(10, decimals);
+  return Math.round(val * f) / f;
+}
+
+function formatCsvNumber(val) {
+  const n = toNumOrNull(val);
+  if (n === null) return '';
+  return Number.isInteger(n) ? String(n) : String(roundNum(n, 1));
+}
+
+function safeSheetName(name) {
+  const cleaned = String(name || 'Sheet').replace(/[\\/*?:[\]]/g, ' ').replace(/\s+/g, ' ').trim();
+  return (cleaned || 'Sheet').slice(0, 31);
+}
+
+function safeFileName(name) {
+  return String(name || 'DATA').replace(/[\\/:*?"<>|\s]+/g, '_').replace(/_+/g, '_').replace(/^_|_$/g, '') || 'DATA';
+}
+
+function colLetter(n) {
+  let s = '';
+  let num = n;
+  while (num > 0) {
+    const mod = (num - 1) % 26;
+    s = String.fromCharCode(65 + mod) + s;
+    num = Math.floor((num - mod) / 26);
+  }
+  return s;
+}
+
+function estimateWrappedHeight(text, colWidth, minHeight = 22, lineHeight = 14) {
+  const s = String(text || '');
+  if (!s) return minHeight;
+  const charsPerLine = Math.max(12, Math.floor((colWidth - 2) * 1.08));
+  const lines = s.split(/\r?\n/).reduce((sum, part) => sum + Math.max(1, Math.ceil(part.length / charsPerLine)), 0);
+  return Math.max(minHeight, lines * lineHeight + 8);
+}
+
+function isExcelJSReady() {
+  return typeof window.ExcelJS !== 'undefined' && typeof window.ExcelJS.Workbook === 'function';
+}
+
+function createStyledWorkbook() {
+  const wb = new window.ExcelJS.Workbook();
+  wb.creator = data.settings.teacherName || 'Ruang Kelas';
+  wb.created = new Date();
+  return wb;
+}
+
+function getLandscapePageSetup() {
+  return {
+    paperSize: 9,
+    orientation: 'landscape',
+    fitToPage: true,
+    fitToWidth: 1,
+    fitToHeight: 0,
+    horizontalCentered: true,
+    margins: { left: 0.35, right: 0.35, top: 0.45, bottom: 0.45, header: 0.2, footer: 0.2 }
+  };
+}
+
+function addExcelBanner(ws, lastCol, title, line1, line2) {
+  ws.mergeCells(1, 1, 1, lastCol);
+  const c1 = ws.getCell(1, 1);
+  c1.value = title;
+  c1.font = { name: 'Calibri', size: 13, bold: true, color: { argb: 'FF0F172A' } };
+  c1.alignment = { horizontal: 'left', vertical: 'middle' };
+  ws.getRow(1).height = 24;
+
+  ws.mergeCells(2, 1, 2, lastCol);
+  const c2 = ws.getCell(2, 1);
+  c2.value = line1;
+  c2.font = { name: 'Calibri', size: 10, color: { argb: 'FF334155' } };
+  c2.alignment = { horizontal: 'left', vertical: 'middle' };
+  ws.getRow(2).height = 17;
+
+  ws.mergeCells(3, 1, 3, lastCol);
+  const c3 = ws.getCell(3, 1);
+  c3.value = line2;
+  c3.font = { name: 'Calibri', size: 9, italic: true, color: { argb: 'FF64748B' } };
+  c3.alignment = { horizontal: 'left', vertical: 'middle' };
+  ws.getRow(3).height = 16;
+}
+
+function styleHeaderCell(cell, value, opts = {}) {
+  cell.value = value;
+  cell.font = { name: 'Calibri', size: opts.size || 10, bold: true, color: { argb: opts.color || 'FFFFFFFF' } };
+  cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: opts.fill || 'FF0F766E' } };
+  cell.alignment = { horizontal: opts.align || 'center', vertical: 'middle', wrapText: true };
+  cell.border = {
+    top: { style: 'thin', color: { argb: 'FF0D5C56' } },
+    left: { style: 'thin', color: { argb: 'FF14857C' } },
+    bottom: { style: 'medium', color: { argb: 'FF0D5C56' } },
+    right: { style: 'thin', color: { argb: 'FF14857C' } }
+  };
+}
+
+function styleDataCell(cell, value, opts = {}) {
+  cell.value = value === undefined ? null : value;
+  cell.font = {
+    name: 'Calibri',
+    size: opts.size || 10,
+    bold: Boolean(opts.bold),
+    color: { argb: opts.color || 'FF0F172A' }
+  };
+  if (opts.fill) {
+    cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: opts.fill } };
+  } else if (opts.zebra) {
+    cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF8FAFC' } };
+  }
+  cell.alignment = {
+    horizontal: opts.align || 'left',
+    vertical: opts.vAlign || 'middle',
+    wrapText: Boolean(opts.wrap)
+  };
+  cell.border = XL_BORDER;
+  if (opts.numFmt) cell.numFmt = opts.numFmt;
+}
+
+function styleSummaryCell(cell, value, opts = {}) {
+  cell.value = value === undefined ? null : value;
+  cell.font = {
+    name: 'Calibri',
+    size: 10,
+    bold: true,
+    color: { argb: opts.color || 'FF0F172A' }
+  };
+  cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: opts.fill || 'FFF1F5F9' } };
+  cell.alignment = { horizontal: opts.align || 'center', vertical: 'middle', wrapText: true };
+  cell.border = {
+    top: { style: 'thin', color: { argb: 'FF94A3B8' } },
+    left: { style: 'thin', color: { argb: 'FFCBD5E1' } },
+    bottom: { style: opts.bottom || 'thin', color: { argb: 'FF94A3B8' } },
+    right: { style: 'thin', color: { argb: 'FFCBD5E1' } }
+  };
+  if (opts.numFmt) cell.numFmt = opts.numFmt;
+}
+
+function addSummaryStatsRows(ws, startRow, mergeEndCol, dataStartRow, dataEndRow, numCols, kktp, finalColIdx = 0) {
+  const specs = [
+    { label: 'Rata-rata Kelas', fn: 'AVERAGE', fmtDefault: '0.0', fill: 'FFF1F5F9' },
+    { label: 'Nilai Tertinggi', fn: 'MAX', fmtDefault: null, fill: 'FFF8FAFC' },
+    { label: 'Nilai Terendah', fn: 'MIN', fmtDefault: null, fill: 'FFF8FAFC' }
+  ];
+
+  let curRow = startRow;
+  specs.forEach(sp => {
+    const r = ws.getRow(curRow);
+    r.height = 20;
+    ws.mergeCells(curRow, 1, curRow, mergeEndCol);
+    styleSummaryCell(r.getCell(1), sp.label, { align: 'right', fill: sp.fill });
+    for (let c = 1; c <= mergeEndCol; c++) {
+      r.getCell(c).border = {
+        top: { style: 'thin', color: { argb: 'FF94A3B8' } },
+        bottom: { style: 'thin', color: { argb: 'FF94A3B8' } },
+        left: { style: 'thin', color: { argb: 'FFCBD5E1' } },
+        right: { style: 'thin', color: { argb: 'FFCBD5E1' } }
+      };
+    }
+
+    const totalCols = ws.columns.length;
+    for (let c = mergeEndCol + 1; c <= totalCols; c++) {
+      const meta = numCols.find(x => x.col === c);
+      if (meta) {
+        const ltr = colLetter(c);
+        const range = `${ltr}${dataStartRow}:${ltr}${dataEndRow}`;
+        const valid = meta.values.filter(v => typeof v === 'number' && Number.isFinite(v));
+        let cached = '';
+        if (valid.length) {
+          if (sp.fn === 'AVERAGE') cached = meta.isPct ? valid.reduce((a, b) => a + b, 0) / valid.length : roundNum(avg(valid), meta.isPct ? 4 : 1);
+          else if (sp.fn === 'MAX') cached = Math.max(...valid);
+          else if (sp.fn === 'MIN') cached = Math.min(...valid);
+        }
+        styleSummaryCell(
+          r.getCell(c),
+          { formula: `IF(COUNT(${range})=0,"",${sp.fn}(${range}))`, result: cached === '' ? '' : cached },
+          { fill: sp.fill, numFmt: meta.isPct ? '0%' : (sp.fmtDefault || meta.fmt) }
+        );
+      } else {
+        styleSummaryCell(r.getCell(c), '', { fill: sp.fill });
+      }
+    }
+    curRow++;
+  });
+
+  if (finalColIdx > 0) {
+    const fMeta = numCols.find(x => x.col === finalColIdx);
+    const valid = fMeta ? fMeta.values.filter(v => typeof v === 'number' && Number.isFinite(v)) : [];
+    const passed = valid.filter(v => v >= kktp).length;
+    const ltr = colLetter(finalColIdx);
+    const range = `${ltr}${dataStartRow}:${ltr}${dataEndRow}`;
+    const totalCols = ws.columns.length;
+
+    const rPass = ws.getRow(curRow);
+    rPass.height = 20;
+    ws.mergeCells(curRow, 1, curRow, mergeEndCol);
+    styleSummaryCell(rPass.getCell(1), `Jumlah Tuntas (≥ KKTP ${kktp})`, { align: 'right', fill: 'FFECFDF5', color: 'FF047857' });
+    for (let c = mergeEndCol + 1; c <= totalCols; c++) {
+      if (c === finalColIdx) {
+        styleSummaryCell(rPass.getCell(c), { formula: `COUNTIF(${range},">="&${kktp})`, result: passed }, { fill: 'FFECFDF5', color: 'FF047857', numFmt: '0' });
+      } else {
+        styleSummaryCell(rPass.getCell(c), '', { fill: 'FFECFDF5' });
+      }
+    }
+    curRow++;
+
+    const rPct = ws.getRow(curRow);
+    rPct.height = 20;
+    ws.mergeCells(curRow, 1, curRow, mergeEndCol);
+    styleSummaryCell(rPct.getCell(1), 'Persentase Ketuntasan Klasikal', { align: 'right', fill: 'FFECFDF5', color: 'FF047857', bottom: 'medium' });
+    for (let c = mergeEndCol + 1; c <= totalCols; c++) {
+      if (c === finalColIdx) {
+        const ratio = valid.length ? passed / valid.length : 0;
+        styleSummaryCell(rPct.getCell(c), { formula: `IF(COUNT(${range})=0,0,COUNTIF(${range},">="&${kktp})/COUNT(${range}))`, result: ratio }, { fill: 'FFECFDF5', color: 'FF047857', numFmt: '0%', bottom: 'medium' });
+      } else {
+        styleSummaryCell(rPct.getCell(c), '', { fill: 'FFECFDF5', bottom: 'medium' });
+      }
+    }
+    curRow++;
+  }
+  return curRow;
+}
+
+function addSignatureBlock(ws, startRow, lastCol, cls) {
+  const s = data.settings;
+  const r1 = startRow + 1;
+  const cMidStart = Math.max(5, Math.floor(lastCol * 0.36));
+  const cRightStart = Math.max(cMidStart + 2, lastCol - 2);
+
+  ws.mergeCells(r1, 2, r1, Math.min(4, cMidStart - 1));
+  ws.getCell(r1, 2).value = 'Mengetahui, Kepala Sekolah';
+  ws.getCell(r1, 2).font = { name: 'Calibri', size: 10 };
+  ws.getCell(r1, 2).alignment = { horizontal: 'center', vertical: 'middle' };
+
+  ws.mergeCells(r1, cMidStart, r1, cRightStart - 1);
+  ws.getCell(r1, cMidStart).value = `Wali Kelas ${cls?.name || ''}`;
+  ws.getCell(r1, cMidStart).font = { name: 'Calibri', size: 10 };
+  ws.getCell(r1, cMidStart).alignment = { horizontal: 'center', vertical: 'middle' };
+
+  ws.mergeCells(r1, cRightStart, r1, lastCol);
+  ws.getCell(r1, cRightStart).value = `${s.city || '..............'}, ${formatDateID(s.reportDate)}\nGuru Mata Pelajaran`;
+  ws.getCell(r1, cRightStart).font = { name: 'Calibri', size: 10 };
+  ws.getCell(r1, cRightStart).alignment = { horizontal: 'center', vertical: 'middle', wrapText: true };
+  ws.getRow(r1).height = 30;
+
+  ws.getRow(r1 + 1).height = 20;
+  ws.getRow(r1 + 2).height = 20;
+  ws.getRow(r1 + 3).height = 20;
+
+  const rName = r1 + 4;
+  ws.mergeCells(rName, 2, rName, Math.min(4, cMidStart - 1));
+  ws.getCell(rName, 2).value = `${s.principalName || '............................'}${s.principalNip ? `\nNIP. ${s.principalNip}` : ''}`;
+  ws.getCell(rName, 2).font = { name: 'Calibri', size: 10, bold: true };
+  ws.getCell(rName, 2).alignment = { horizontal: 'center', vertical: 'top', wrapText: true };
+
+  ws.mergeCells(rName, cMidStart, rName, cRightStart - 1);
+  ws.getCell(rName, cMidStart).value = cls?.homeroom || '............................';
+  ws.getCell(rName, cMidStart).font = { name: 'Calibri', size: 10, bold: true };
+  ws.getCell(rName, cMidStart).alignment = { horizontal: 'center', vertical: 'top', wrapText: true };
+
+  ws.mergeCells(rName, cRightStart, rName, lastCol);
+  ws.getCell(rName, cRightStart).value = `${s.teacherName || '............................'}${s.teacherNip ? `\nNIP. ${s.teacherNip}` : ''}`;
+  ws.getCell(rName, cRightStart).font = { name: 'Calibri', size: 10, bold: true };
+  ws.getCell(rName, cRightStart).alignment = { horizontal: 'center', vertical: 'top', wrapText: true };
+  ws.getRow(rName).height = 30;
+}
+
+function buildLegerSheet(wb, cls, sub, students) {
+  const s = data.settings;
+  const kktp = Number(sub?.kktp || 75);
+  const stsEnabled = hasSTS(sub);
+  const finalFmt = sub?.rounding === 'decimal' ? '0.0' : '0';
+
+  const grades = students.map(st => calcStudentGrade(st.id, ui.classId, ui.subjectId));
+  const fFmt = hasFraction(grades.map(g => g.avgF)) ? '0.0' : '0';
+  const sFmt = hasFraction(grades.map(g => g.avgS)) ? '0.0' : '0';
+  const stsFmt = hasFraction(grades.map(g => g.avgSTS)) ? '0.0' : '0';
+  const sasFmt = hasFraction(grades.map(g => g.avgSAS)) ? '0.0' : '0';
+
+  const headers = [
+    { label: 'No', width: 5 },
+    { label: 'NIS', width: 11 },
+    { label: 'NISN', width: 14 },
+    { label: 'Nama Murid', width: 27 },
+    { label: 'L/P', width: 5.5 },
+    { label: 'Rata\nFormatif', width: 11 },
+    { label: 'Rata\nSLM', width: 10 },
+    ...(stsEnabled ? [{ label: 'STS', width: 9 }] : []),
+    { label: 'SAS', width: 9 },
+    { label: 'Nilai\nAkhir', width: 11 },
+    { label: 'Pred.', width: 7 },
+    { label: 'Status\nKKTP', width: 12 },
+    { label: 'Hadir', width: 9 },
+    { label: 'Deskripsi Capaian Kompetensi', width: 50 }
+  ];
+  const lastCol = headers.length;
+  const colF = 6;
+  const colS = 7;
+  const colSTS = stsEnabled ? 8 : 0;
+  const colSAS = stsEnabled ? 9 : 8;
+  const colFinal = colSAS + 1;
+  const colPred = colFinal + 1;
+  const colStatus = colFinal + 2;
+  const colAtt = colFinal + 3;
+  const colDesc = colFinal + 4;
+
+  const ws = wb.addWorksheet(safeSheetName(`Leger ${sub?.code || 'Mapel'}`), {
+    views: [{ state: 'frozen', xSplit: 4, ySplit: 5 }],
+    pageSetup: getLandscapePageSetup()
+  });
+  ws.columns = headers.map(h => ({ width: h.width }));
+
+  addExcelBanner(
+    ws,
+    lastCol,
+    `LEGER NILAI MATA PELAJARAN · ${(sub?.name || '').toUpperCase()}`,
+    `${s.schoolName}${s.npsn ? ` (NPSN ${s.npsn})` : ''} · Kelas ${cls?.name || '-'} · Semester ${s.semester} ${s.academicYear}`,
+    `Fase ${sub?.phase || LEVELS[s.level]?.defaultPhase || 'D'} · KKTP: ${kktp} · Bobot: ${formatWeightSummary(sub)}${!stsEnabled ? ' (Tanpa STS)' : ''} · Guru Pengampu: ${s.teacherName}`
+  );
+  ws.getRow(4).height = 8;
+
+  const hRow = ws.getRow(5);
+  hRow.height = 30;
+  headers.forEach((h, idx) => styleHeaderCell(hRow.getCell(idx + 1), h.label));
+
+  const valsF = [], valsS = [], valsSTS = [], valsSAS = [], valsFinal = [], valsAtt = [];
+  students.forEach((st, idx) => {
+    const g = grades[idx];
+    const tp = calcStudentTPAndDesc(st.id, ui.classId, ui.subjectId);
+    const att = calcStudentAttendance(st.id, ui.classId, ui.subjectId);
+    const attRatio = att.pct !== null ? att.pct / 100 : null;
+    const zebra = idx % 2 === 1;
+
+    valsF.push(g.avgF);
+    valsS.push(g.avgS);
+    if (stsEnabled) valsSTS.push(g.avgSTS);
+    valsSAS.push(g.avgSAS);
+    valsFinal.push(g.finalScore);
+    valsAtt.push(attRatio);
+
+    const r = ws.getRow(6 + idx);
+    r.height = estimateWrappedHeight(tp.description, 50, 24, 13.5);
+
+    styleDataCell(r.getCell(1), idx + 1, { align: 'center', numFmt: '0', zebra });
+    styleDataCell(r.getCell(2), st.nis || '', { align: 'center', numFmt: '@', zebra });
+    styleDataCell(r.getCell(3), st.nisn || '', { align: 'center', numFmt: '@', zebra });
+    styleDataCell(r.getCell(4), st.name, { align: 'left', bold: true, zebra });
+    styleDataCell(r.getCell(5), st.gender || '', { align: 'center', zebra });
+
+    styleDataCell(r.getCell(colF), g.avgF, { align: 'center', numFmt: fFmt, zebra });
+    styleDataCell(r.getCell(colS), g.avgS, { align: 'center', numFmt: sFmt, zebra });
+    if (stsEnabled) styleDataCell(r.getCell(colSTS), g.avgSTS, { align: 'center', numFmt: stsFmt, zebra });
+    styleDataCell(r.getCell(colSAS), g.avgSAS, { align: 'center', numFmt: sasFmt, zebra });
+
+    const finalColor = g.finalScore === null ? 'FF0F172A' : (g.isTuntas ? 'FF0F766E' : 'FFDC2626');
+    const finalFill = g.finalScore === null ? (zebra ? 'FFF8FAFC' : null) : (g.isTuntas ? 'FFF0FDFA' : 'FFFEF2F2');
+    styleDataCell(r.getCell(colFinal), g.finalScore, { align: 'center', bold: true, numFmt: finalFmt, color: finalColor, fill: finalFill });
+    styleDataCell(r.getCell(colPred), g.finalScore !== null ? getPredicate(g.finalScore, kktp) : '', { align: 'center', bold: true, zebra });
+
+    const stFill = g.finalScore === null ? null : (g.isTuntas ? 'FFECFDF5' : 'FFFEF2F2');
+    const stColor = g.finalScore === null ? 'FF64748B' : (g.isTuntas ? 'FF047857' : 'FFB91C1C');
+    styleDataCell(r.getCell(colStatus), g.finalScore !== null ? g.status : '', { align: 'center', bold: g.finalScore !== null, fill: stFill, color: stColor, zebra: !stFill && zebra });
+
+    styleDataCell(r.getCell(colAtt), attRatio, { align: 'center', numFmt: '0%', zebra });
+    styleDataCell(r.getCell(colDesc), tp.description, { align: 'left', wrap: true, size: 9, zebra });
+  });
+
+  let nextRow = 6 + students.length;
+  if (students.length > 0) {
+    const numCols = [
+      { col: colF, values: valsF, fmt: fFmt },
+      { col: colS, values: valsS, fmt: sFmt },
+      ...(stsEnabled ? [{ col: colSTS, values: valsSTS, fmt: stsFmt }] : []),
+      { col: colSAS, values: valsSAS, fmt: sasFmt },
+      { col: colFinal, values: valsFinal, fmt: finalFmt },
+      { col: colAtt, values: valsAtt, fmt: '0%', isPct: true }
+    ];
+    nextRow = addSummaryStatsRows(ws, nextRow, 5, 6, 5 + students.length, numCols, kktp, colFinal);
+  }
+  addSignatureBlock(ws, nextRow, lastCol, cls);
+}
+
+function buildScoresSheet(wb, cls, sub, students) {
+  const s = data.settings;
+  const kktp = Number(sub?.kktp || 75);
+  const stsEnabled = hasSTS(sub);
+  const asList = getAssessments(ui.classId, ui.subjectId);
+  const finalFmt = sub?.rounding === 'decimal' ? '0.0' : '0';
+
+  const grades = students.map(st => calcStudentGrade(st.id, ui.classId, ui.subjectId));
+  const fFmt = hasFraction(grades.map(g => g.avgF)) ? '0.0' : '0';
+  const sFmt = hasFraction(grades.map(g => g.avgS)) ? '0.0' : '0';
+  const stsFmt = hasFraction(grades.map(g => g.avgSTS)) ? '0.0' : '0';
+  const sasFmt = hasFraction(grades.map(g => g.avgSAS)) ? '0.0' : '0';
+
+  const asFmts = asList.map(a => {
+    const vals = students.map(st => toNumOrNull(data.scores[st.id]?.[a.id])).filter(v => v !== null);
+    return hasFraction(vals) ? '0.0' : '0';
+  });
+
+  const fixedCols = [
+    { label: 'No', width: 5 },
+    { label: 'NIS', width: 11 },
+    { label: 'NISN', width: 14 },
+    { label: 'Nama Murid', width: 27 },
+    { label: 'L/P', width: 5.5 }
+  ];
+  const asColWidths = asList.map(a => Math.max(11, Math.min(18, a.title.length + 3)));
+  const summaryDefs = [
+    { label: 'Rata\nFormatif', key: 'avgF', width: 10.5, fmt: fFmt },
+    { label: 'Rata\nSLM', key: 'avgS', width: 10, fmt: sFmt },
+    ...(stsEnabled ? [{ label: 'STS', key: 'avgSTS', width: 9, fmt: stsFmt }] : []),
+    { label: 'SAS', key: 'avgSAS', width: 9, fmt: sasFmt },
+    { label: 'Nilai\nAkhir', key: 'finalScore', width: 10.5, fmt: finalFmt, isFinal: true },
+    { label: 'Pred.', key: 'pred', width: 7, text: true },
+    { label: 'Status\nKKTP', key: 'status', width: 11.5, text: true }
+  ];
+  const lastCol = fixedCols.length + asList.length + summaryDefs.length;
+  const hasAs = asList.length > 0;
+  const headerBottomRow = hasAs ? 6 : 5;
+  const dataStartRow = headerBottomRow + 1;
+
+  const ws = wb.addWorksheet(safeSheetName(`Rincian ${sub?.code || 'Nilai'}`), {
+    views: [{ state: 'frozen', xSplit: 4, ySplit: headerBottomRow }],
+    pageSetup: getLandscapePageSetup()
+  });
+  ws.columns = [...fixedCols.map(c => ({ width: c.width })), ...asColWidths.map(width => ({ width })), ...summaryDefs.map(c => ({ width: c.width }))];
+
+  addExcelBanner(
+    ws,
+    lastCol,
+    `DAFTAR NILAI ASESMEN · ${(sub?.name || '').toUpperCase()}`,
+    `${s.schoolName} · Kelas ${cls?.name || '-'} · Semester ${s.semester} ${s.academicYear} · KKTP ${kktp}`,
+    `Bobot Aktif: ${formatWeightSummary(sub)}${!stsEnabled ? ' (Tanpa STS)' : ''} · File ini dapat diedit lalu diimpor kembali lewat menu Asesmen & Nilai.`
+  );
+  ws.getRow(4).height = 8;
+
+  const hTop = ws.getRow(5);
+  hTop.height = 28;
+  fixedCols.forEach((c, idx) => {
+    if (hasAs) ws.mergeCells(5, idx + 1, 6, idx + 1);
+    styleHeaderCell(hTop.getCell(idx + 1), c.label);
+  });
+
+  if (hasAs) {
+    const hSub = ws.getRow(6);
+    hSub.height = 18;
+    asList.forEach((a, idx) => {
+      const colIdx = fixedCols.length + idx + 1;
+      styleHeaderCell(hTop.getCell(colIdx), a.title, { size: 9, fill: 'FF0F766E' });
+      const catFill = a.category === 'formatif' ? 'FF0369A1' : a.category === 'sts' ? 'FFB45309' : a.category === 'sas' ? 'FF6D28D9' : 'FF115E59';
+      styleHeaderCell(hSub.getCell(colIdx), getCategoryLabel(a.category), { size: 8, fill: catFill });
+    });
+  }
+
+  summaryDefs.forEach((def, idx) => {
+    const colIdx = fixedCols.length + asList.length + idx + 1;
+    if (hasAs) ws.mergeCells(5, colIdx, 6, colIdx);
+    styleHeaderCell(hTop.getCell(colIdx), def.label, { fill: def.isFinal ? 'FF0D5C56' : 'FF1E293B' });
+  });
+
+  const numColMap = new Map();
+  asList.forEach((_, idx) => numColMap.set(fixedCols.length + idx + 1, { col: fixedCols.length + idx + 1, values: [], fmt: asFmts[idx] }));
+  let finalColIdx = 0;
+  summaryDefs.forEach((def, idx) => {
+    const colIdx = fixedCols.length + asList.length + idx + 1;
+    if (!def.text) numColMap.set(colIdx, { col: colIdx, values: [], fmt: def.fmt });
+    if (def.isFinal) finalColIdx = colIdx;
+  });
+
+  students.forEach((st, rowIdx) => {
+    const r = ws.getRow(dataStartRow + rowIdx);
+    r.height = 20;
+    const zebra = rowIdx % 2 === 1;
+    const g = grades[rowIdx];
+
+    styleDataCell(r.getCell(1), rowIdx + 1, { align: 'center', numFmt: '0', zebra });
+    styleDataCell(r.getCell(2), st.nis || '', { align: 'center', numFmt: '@', zebra });
+    styleDataCell(r.getCell(3), st.nisn || '', { align: 'center', numFmt: '@', zebra });
+    styleDataCell(r.getCell(4), st.name, { align: 'left', bold: true, zebra });
+    styleDataCell(r.getCell(5), st.gender || '', { align: 'center', zebra });
+
+    asList.forEach((a, ai) => {
+      const colIdx = fixedCols.length + ai + 1;
+      const val = toNumOrNull(data.scores[st.id]?.[a.id]);
+      numColMap.get(colIdx).values.push(val);
+      const low = val !== null && val < kktp;
+      styleDataCell(r.getCell(colIdx), val, {
+        align: 'center',
+        numFmt: asFmts[ai],
+        zebra: !low && zebra,
+        color: low ? 'FFDC2626' : 'FF0F172A',
+        fill: low ? 'FFFEF2F2' : null
+      });
+    });
+
+    summaryDefs.forEach((def, si) => {
+      const colIdx = fixedCols.length + asList.length + si + 1;
+      if (def.key === 'pred') {
+        styleDataCell(r.getCell(colIdx), g.finalScore !== null ? getPredicate(g.finalScore, kktp) : '', { align: 'center', bold: true, zebra });
+      } else if (def.key === 'status') {
+        const stFill = g.finalScore === null ? null : (g.isTuntas ? 'FFECFDF5' : 'FFFEF2F2');
+        const stColor = g.finalScore === null ? 'FF64748B' : (g.isTuntas ? 'FF047857' : 'FFB91C1C');
+        styleDataCell(r.getCell(colIdx), g.finalScore !== null ? g.status : '', { align: 'center', bold: g.finalScore !== null, fill: stFill, color: stColor, zebra: !stFill && zebra });
+      } else {
+        const val = g[def.key];
+        numColMap.get(colIdx).values.push(val);
+        const low = def.isFinal && val !== null && val < kktp;
+        const ok = def.isFinal && val !== null && val >= kktp;
+        styleDataCell(r.getCell(colIdx), val, {
+          align: 'center',
+          numFmt: def.fmt,
+          bold: Boolean(def.isFinal),
+          color: low ? 'FFDC2626' : (ok ? 'FF0F766E' : 'FF0F172A'),
+          fill: low ? 'FFFEF2F2' : (ok ? 'FFF0FDFA' : (zebra ? 'FFF8FAFC' : null))
+        });
+      }
+    });
+  });
+
+  if (students.length > 0) {
+    addSummaryStatsRows(
+      ws,
+      dataStartRow + students.length,
+      5,
+      dataStartRow,
+      dataStartRow + students.length - 1,
+      [...numColMap.values()],
+      kktp,
+      finalColIdx
+    );
+  }
+}
+
+function xlsNumCell(val, fmt = '0', align = 'center', extraClass = '') {
+  const n = toNumOrNull(val);
+  const clsAttr = extraClass ? ` class="${extraClass}"` : '';
+  if (n === null) return `<td align="${align}"${clsAttr}></td>`;
+  return `<td align="${align}" x:num="${n}" style="mso-number-format:'${fmt}'"${clsAttr}>${n}</td>`;
+}
+
+function xlsTextCell(val, align = 'left', isCode = false, extraClass = '') {
+  const clsAttr = extraClass ? ` class="${extraClass}"` : '';
+  const fmt = isCode ? ` style="mso-number-format:'\\@'"` : '';
+  return `<td align="${align}"${fmt}${clsAttr}>${esc(val ?? '')}</td>`;
+}
+
+function wrapXlsDocument(title, subtitle, colWidths, headRowsHtml, bodyRowsHtml, afterTableHtml = '') {
+  const colgroup = `<colgroup>${colWidths.map(w => `<col width="${Math.round(w * 7.5)}">`).join('')}</colgroup>`;
+  return `
+    <html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel" xmlns="http://www.w3.org/TR/REC-html40">
+    <head>
+      <meta charset="utf-8">
+      <!--[if gte mso 9]><xml>
+        <x:ExcelWorkbook><x:ExcelWorksheets><x:ExcelWorksheet>
+          <x:Name>Data</x:Name>
+          <x:WorksheetOptions>
+            <x:DisplayGridlines/>
+            <x:Print><x:ValidPrinterInfo/><x:PaperSizeIndex>9</x:PaperSizeIndex><x:FitWidth>1</x:FitWidth><x:FitHeight>0</x:FitHeight></x:Print>
+            <x:PageSetup><x:Layout x:Orientation="Landscape"/></x:PageSetup>
+          </x:WorksheetOptions>
+        </x:ExcelWorksheet></x:ExcelWorksheets></x:ExcelWorkbook>
+      </xml><![endif]-->
+      <style>
+        body { font-family: Calibri, Arial, sans-serif; font-size: 10pt; color: #0f172a; }
+        h3 { margin: 0 0 3px; font-size: 13pt; color: #0f172a; }
+        p { margin: 0 0 10px; font-size: 9.5pt; color: #475569; }
+        table { border-collapse: collapse; width: 100%; }
+        th { background: #0f766e; color: #ffffff; font-weight: bold; border: 1px solid #0d5c56; padding: 6px 5px; text-align: center; vertical-align: middle; }
+        td { border: 1px solid #cbd5e1; padding: 5px 6px; vertical-align: middle; }
+        tr.alt td { background: #f8fafc; }
+        tr.sum td { background: #f1f5f9; font-weight: bold; border-top: 1px solid #94a3b8; }
+        td.bold { font-weight: bold; }
+        td.ok { background: #ecfdf5; color: #047857; font-weight: bold; }
+        td.low { background: #fef2f2; color: #dc2626; font-weight: bold; }
+        td.na { background: #f0fdfa; color: #0f766e; font-weight: bold; }
+        td.wrap { white-space: normal; font-size: 9pt; }
+      </style>
+    </head>
+    <body>
+      <h3>${esc(title)}</h3>
+      <p>${esc(subtitle)}</p>
+      <table>
+        ${colgroup}
+        <thead>${headRowsHtml}</thead>
+        <tbody>${bodyRowsHtml}</tbody>
+      </table>
+      ${afterTableHtml}
+    </body></html>
+  `;
+}
+
 function exportReportCSV() {
   const cls = getClass();
   const sub = getSubject();
@@ -4968,11 +5649,16 @@ function exportReportCSV() {
     const att = calcStudentAttendance(st.id, ui.classId, ui.subjectId);
     lines.push([
       i + 1, st.nis || '', st.nisn || '', st.name, st.gender,
-      g.avgF ?? '', g.avgS ?? '', ...(stsEnabled ? [g.avgSTS ?? ''] : []), g.avgSAS ?? '', g.finalScore ?? '',
-      getPredicate(g.finalScore, sub?.kktp), g.status, att.pct ?? '', tp.description
+      formatCsvNumber(g.avgF), formatCsvNumber(g.avgS),
+      ...(stsEnabled ? [formatCsvNumber(g.avgSTS)] : []),
+      formatCsvNumber(g.avgSAS), formatCsvNumber(g.finalScore),
+      g.finalScore !== null ? getPredicate(g.finalScore, sub?.kktp) : '',
+      g.finalScore !== null ? g.status : '',
+      formatCsvNumber(att.pct),
+      tp.description
     ].map(csvCell).join(','));
   });
-  const fname = `Leger_${(sub?.code || 'MAPEL')}_${(cls?.name || 'KELAS').replace(/\s+/g, '')}_${data.settings.semester}.csv`;
+  const fname = `Leger_${safeFileName(sub?.code || 'MAPEL')}_${safeFileName(cls?.name || 'KELAS')}_${safeFileName(data.settings.semester)}.csv`;
   downloadBlob('\uFEFF' + lines.join('\r\n'), fname, 'text/csv;charset=utf-8');
   toast(`Berhasil mengunduh ${fname}`);
 }
@@ -4983,82 +5669,300 @@ function exportScoresCSV() {
   const stsEnabled = hasSTS(sub);
   const students = getStudents(ui.classId);
   const asList = getAssessments(ui.classId, ui.subjectId);
-  const header = ['NISN', 'Nama Murid', ...asList.map(a => a.title), 'Rata Formatif', 'Rata SLM', ...(stsEnabled ? ['Rata STS'] : []), 'Rata SAS', 'Nilai Akhir', 'Status'];
+  const header = ['No', 'NIS', 'NISN', 'Nama Murid', 'L/P', ...asList.map(a => a.title), 'Rata Formatif', 'Rata SLM', ...(stsEnabled ? ['Rata STS'] : []), 'Rata SAS', 'Nilai Akhir', 'Predikat', 'Status KKTP'];
   const lines = [header.map(csvCell).join(',')];
-  students.forEach(st => {
+  students.forEach((st, i) => {
     const g = calcStudentGrade(st.id, ui.classId, ui.subjectId);
     lines.push([
-      st.nisn || '', st.name,
-      ...asList.map(a => data.scores[st.id]?.[a.id] ?? ''),
-      g.avgF ?? '', g.avgS ?? '', ...(stsEnabled ? [g.avgSTS ?? ''] : []), g.avgSAS ?? '', g.finalScore ?? '', g.status
+      i + 1, st.nis || '', st.nisn || '', st.name, st.gender,
+      ...asList.map(a => formatCsvNumber(data.scores[st.id]?.[a.id])),
+      formatCsvNumber(g.avgF), formatCsvNumber(g.avgS),
+      ...(stsEnabled ? [formatCsvNumber(g.avgSTS)] : []),
+      formatCsvNumber(g.avgSAS), formatCsvNumber(g.finalScore),
+      g.finalScore !== null ? getPredicate(g.finalScore, sub?.kktp) : '',
+      g.finalScore !== null ? g.status : ''
     ].map(csvCell).join(','));
   });
-  downloadBlob('\uFEFF' + lines.join('\r\n'), `Nilai_${sub?.code || 'MAPEL'}_${(cls?.name || 'KELAS').replace(/\s+/g, '')}.csv`, 'text/csv;charset=utf-8');
-  toast('Rekap nilai CSV berhasil diunduh.');
+  const fname = `Nilai_${safeFileName(sub?.code || 'MAPEL')}_${safeFileName(cls?.name || 'KELAS')}.csv`;
+  downloadBlob('\uFEFF' + lines.join('\r\n'), fname, 'text/csv;charset=utf-8');
+  toast(`Rekap nilai CSV ${fname} berhasil diunduh.`);
 }
 
 function exportAttendanceCSV() {
   const cls = getClass();
   const sub = getSubject();
   const students = getStudents(ui.classId);
-  const header = ['No', 'NISN', 'Nama Murid', 'Hadir', 'Sakit', 'Izin', 'Alpa', 'Dispensasi', 'Persentase (%)'];
+  const header = ['No', 'NIS', 'NISN', 'Nama Murid', 'Hadir', 'Sakit', 'Izin', 'Alpa', 'Dispensasi', 'Total Pertemuan', 'Kehadiran (%)'];
   const lines = [header.map(csvCell).join(',')];
   students.forEach((st, i) => {
     const t = calcStudentAttendance(st.id, ui.classId, ui.subjectId);
-    lines.push([i + 1, st.nisn || '', st.name, t.H, t.S, t.I, t.A, t.D, t.pct ?? ''].map(csvCell).join(','));
+    lines.push([i + 1, st.nis || '', st.nisn || '', st.name, t.H, t.S, t.I, t.A, t.D, t.total, formatCsvNumber(t.pct)].map(csvCell).join(','));
   });
-  downloadBlob('\uFEFF' + lines.join('\r\n'), `Presensi_${sub?.code || 'MAPEL'}_${(cls?.name || 'KELAS').replace(/\s+/g, '')}.csv`, 'text/csv;charset=utf-8');
-  toast('Rekap presensi CSV berhasil diunduh.');
+  const fname = `Presensi_${safeFileName(sub?.code || 'MAPEL')}_${safeFileName(cls?.name || 'KELAS')}.csv`;
+  downloadBlob('\uFEFF' + lines.join('\r\n'), fname, 'text/csv;charset=utf-8');
+  toast(`Rekap presensi CSV ${fname} berhasil diunduh.`);
 }
 
-function exportReportExcel() {
+async function exportReportExcel() {
   const s = data.settings;
   const cls = getClass();
   const sub = getSubject();
   const stsEnabled = hasSTS(sub);
   const students = getStudents(ui.classId);
+  const baseName = `Leger_${safeFileName(sub?.code || 'MAPEL')}_${safeFileName(cls?.name || 'KELAS')}_${safeFileName(s.semester)}`;
+
+  if (isExcelJSReady()) {
+    try {
+      const wb = createStyledWorkbook();
+      buildLegerSheet(wb, cls, sub, students);
+      buildScoresSheet(wb, cls, sub, students);
+      const buf = await wb.xlsx.writeBuffer();
+      downloadBlob(buf, `${baseName}.xlsx`, XLSX_MIME);
+      toast(`Leger Excel ${baseName}.xlsx berhasil diunduh.`);
+      return;
+    } catch (err) {
+      console.warn('ExcelJS leger gagal, beralih ke fallback .xls:', err);
+    }
+  }
+
+  // Fallback luring: HTML .xls dengan angka asli (x:num + mso-number-format) & ringkasan
+  const kktp = Number(sub?.kktp || 75);
+  const finalFmt = sub?.rounding === 'decimal' ? '0.0' : '0';
+  const grades = students.map(st => calcStudentGrade(st.id, ui.classId, ui.subjectId));
+  const fFmt = hasFraction(grades.map(g => g.avgF)) ? '0.0' : '0';
+  const sFmt = hasFraction(grades.map(g => g.avgS)) ? '0.0' : '0';
+  const stsFmt = hasFraction(grades.map(g => g.avgSTS)) ? '0.0' : '0';
+  const sasFmt = hasFraction(grades.map(g => g.avgSAS)) ? '0.0' : '0';
+
   const rowsHtml = students.map((st, i) => {
-    const g = calcStudentGrade(st.id, ui.classId, ui.subjectId);
+    const g = grades[i];
     const tp = calcStudentTPAndDesc(st.id, ui.classId, ui.subjectId);
     const att = calcStudentAttendance(st.id, ui.classId, ui.subjectId);
-    return `<tr>
-      <td>${i + 1}</td>
-      <td style="mso-number-format:'\\@'">${esc(st.nisn || '')}</td>
-      <td>${esc(st.name)}</td>
-      <td align="center">${esc(st.gender)}</td>
-      <td align="center">${g.avgF ?? ''}</td>
-      <td align="center">${g.avgS ?? ''}</td>
-      ${stsEnabled ? `<td align="center">${g.avgSTS ?? ''}</td>` : ''}
-      <td align="center">${g.avgSAS ?? ''}</td>
-      <td align="center"><b>${g.finalScore ?? ''}</b></td>
-      <td align="center">${getPredicate(g.finalScore, sub?.kktp)}</td>
-      <td align="center">${att.pct !== null ? att.pct + '%' : ''}</td>
-      <td>${esc(tp.description)}</td>
+    const attRatio = att.pct !== null ? roundNum(att.pct / 100, 4) : null;
+    const naCls = g.finalScore === null ? '' : (g.isTuntas ? 'na' : 'low');
+    const stCls = g.finalScore === null ? '' : (g.isTuntas ? 'ok' : 'low');
+    return `<tr class="${i % 2 === 1 ? 'alt' : ''}">
+      ${xlsNumCell(i + 1, '0', 'center')}
+      ${xlsTextCell(st.nis || '', 'center', true)}
+      ${xlsTextCell(st.nisn || '', 'center', true)}
+      <td class="bold">${esc(st.name)}</td>
+      ${xlsTextCell(st.gender, 'center')}
+      ${xlsNumCell(g.avgF, fFmt)}
+      ${xlsNumCell(g.avgS, sFmt)}
+      ${stsEnabled ? xlsNumCell(g.avgSTS, stsFmt) : ''}
+      ${xlsNumCell(g.avgSAS, sasFmt)}
+      ${xlsNumCell(g.finalScore, finalFmt, 'center', naCls)}
+      ${xlsTextCell(g.finalScore !== null ? getPredicate(g.finalScore, kktp) : '', 'center', false, 'bold')}
+      ${xlsTextCell(g.finalScore !== null ? g.status : '', 'center', false, stCls)}
+      ${xlsNumCell(attRatio, '0%')}
+      <td class="wrap">${esc(tp.description)}</td>
     </tr>`;
   }).join('');
 
-  const html = `
-    <html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel">
-    <head><meta charset="utf-8"></head>
-    <body>
-      <h3>LEGER NILAI MATA PELAJARAN: ${esc((sub?.name || '').toUpperCase())}</h3>
-      <p>${esc(s.schoolName)} | Kelas: ${esc(cls?.name || '')} | Semester: ${esc(s.semester)} ${esc(s.academicYear)} | KKTP: ${sub?.kktp ?? 75} | Guru: ${esc(s.teacherName)}</p>
-      <table border="1" cellspacing="0" cellpadding="5">
-        <thead style="background:#0f766e;color:#ffffff;font-weight:bold">
-          <tr>
-            <th>No</th><th>NISN</th><th>Nama Murid</th><th>L/P</th>
-            <th>Rata Formatif</th><th>Rata SLM</th>${stsEnabled ? '<th>STS</th>' : ''}<th>SAS</th>
-            <th>Nilai Akhir</th><th>Predikat</th><th>Kehadiran</th>
-            <th>Deskripsi Capaian Kompetensi</th>
-          </tr>
-        </thead>
-        <tbody>${rowsHtml}</tbody>
-      </table>
-    </body></html>
-  `;
-  const fname = `Leger_${(sub?.code || 'MAPEL')}_${(cls?.name || 'KELAS').replace(/\s+/g, '')}_${s.semester}.xls`;
-  downloadBlob('\uFEFF' + html, fname, 'application/vnd.ms-excel;charset=utf-8');
-  toast(`Leger Excel ${fname} berhasil diunduh.`);
+  const avgFAll = roundNum(avg(grades.map(g => g.avgF)), 1);
+  const avgSAll = roundNum(avg(grades.map(g => g.avgS)), 1);
+  const avgSTSAll = roundNum(avg(grades.map(g => g.avgSTS)), 1);
+  const avgSASAll = roundNum(avg(grades.map(g => g.avgSAS)), 1);
+  const avgFinalAll = roundNum(avg(grades.map(g => g.finalScore)), 1);
+  const sumRow = students.length ? `<tr class="sum">
+    <td colspan="5" align="right">Rata-rata Kelas</td>
+    ${xlsNumCell(avgFAll, '0.0')}
+    ${xlsNumCell(avgSAll, '0.0')}
+    ${stsEnabled ? xlsNumCell(avgSTSAll, '0.0') : ''}
+    ${xlsNumCell(avgSASAll, '0.0')}
+    ${xlsNumCell(avgFinalAll, '0.0')}
+    <td colspan="4"></td>
+  </tr>` : '';
+
+  const html = wrapXlsDocument(
+    `LEGER NILAI MATA PELAJARAN: ${(sub?.name || '').toUpperCase()}`,
+    `${s.schoolName} | Kelas: ${cls?.name || ''} | Semester: ${s.semester} ${s.academicYear} | KKTP: ${kktp} | Guru: ${s.teacherName}`,
+    [5, 11, 14, 26, 6, 11, 10, ...(stsEnabled ? [9] : []), 9, 11, 7, 12, 9, 50],
+    `<tr><th>No</th><th>NIS</th><th>NISN</th><th>Nama Murid</th><th>L/P</th><th>Rata Formatif</th><th>Rata SLM</th>${stsEnabled ? '<th>STS</th>' : ''}<th>SAS</th><th>Nilai Akhir</th><th>Pred.</th><th>Status KKTP</th><th>Hadir</th><th>Deskripsi Capaian Kompetensi</th></tr>`,
+    rowsHtml + sumRow
+  );
+  downloadBlob('\uFEFF' + html, `${baseName}.xls`, XLS_MIME);
+  toast(`Leger Excel ${baseName}.xls berhasil diunduh (mode luring).`);
+}
+
+async function exportScoresExcel() {
+  const s = data.settings;
+  const cls = getClass();
+  const sub = getSubject();
+  const stsEnabled = hasSTS(sub);
+  const students = getStudents(ui.classId);
+  const asList = getAssessments(ui.classId, ui.subjectId);
+  const baseName = `Nilai_${safeFileName(sub?.code || 'MAPEL')}_${safeFileName(cls?.name || 'KELAS')}_${safeFileName(s.semester)}`;
+
+  if (isExcelJSReady()) {
+    try {
+      const wb = createStyledWorkbook();
+      buildScoresSheet(wb, cls, sub, students);
+      const buf = await wb.xlsx.writeBuffer();
+      downloadBlob(buf, `${baseName}.xlsx`, XLSX_MIME);
+      toast(`Rekap nilai ${baseName}.xlsx berhasil diunduh.`);
+      return;
+    } catch (err) {
+      console.warn('ExcelJS nilai gagal, beralih ke fallback .xls:', err);
+    }
+  }
+
+  const kktp = Number(sub?.kktp || 75);
+  const finalFmt = sub?.rounding === 'decimal' ? '0.0' : '0';
+  const grades = students.map(st => calcStudentGrade(st.id, ui.classId, ui.subjectId));
+  const fFmt = hasFraction(grades.map(g => g.avgF)) ? '0.0' : '0';
+  const sFmt = hasFraction(grades.map(g => g.avgS)) ? '0.0' : '0';
+  const stsFmt = hasFraction(grades.map(g => g.avgSTS)) ? '0.0' : '0';
+  const sasFmt = hasFraction(grades.map(g => g.avgSAS)) ? '0.0' : '0';
+  const asFmts = asList.map(a => hasFraction(students.map(st => toNumOrNull(data.scores[st.id]?.[a.id])).filter(v => v !== null)) ? '0.0' : '0');
+
+  const rowsHtml = students.map((st, i) => {
+    const g = grades[i];
+    return `<tr class="${i % 2 === 1 ? 'alt' : ''}">
+      ${xlsNumCell(i + 1, '0', 'center')}
+      ${xlsTextCell(st.nis || '', 'center', true)}
+      ${xlsTextCell(st.nisn || '', 'center', true)}
+      <td class="bold">${esc(st.name)}</td>
+      ${xlsTextCell(st.gender, 'center')}
+      ${asList.map((a, ai) => {
+        const v = toNumOrNull(data.scores[st.id]?.[a.id]);
+        return xlsNumCell(v, asFmts[ai], 'center', v !== null && v < kktp ? 'low' : '');
+      }).join('')}
+      ${xlsNumCell(g.avgF, fFmt)}
+      ${xlsNumCell(g.avgS, sFmt)}
+      ${stsEnabled ? xlsNumCell(g.avgSTS, stsFmt) : ''}
+      ${xlsNumCell(g.avgSAS, sasFmt)}
+      ${xlsNumCell(g.finalScore, finalFmt, 'center', g.finalScore === null ? '' : (g.isTuntas ? 'na' : 'low'))}
+      ${xlsTextCell(g.finalScore !== null ? getPredicate(g.finalScore, kktp) : '', 'center', false, 'bold')}
+      ${xlsTextCell(g.finalScore !== null ? g.status : '', 'center', false, g.finalScore === null ? '' : (g.isTuntas ? 'ok' : 'low'))}
+    </tr>`;
+  }).join('');
+
+  const html = wrapXlsDocument(
+    `DAFTAR NILAI ASESMEN: ${(sub?.name || '').toUpperCase()}`,
+    `${s.schoolName} | Kelas: ${cls?.name || ''} | Semester: ${s.semester} ${s.academicYear} | KKTP: ${kktp} | Guru: ${s.teacherName}`,
+    [5, 11, 14, 26, 6, ...asList.map(() => 12), 10, 10, ...(stsEnabled ? [9] : []), 9, 11, 7, 12],
+    `<tr><th>No</th><th>NIS</th><th>NISN</th><th>Nama Murid</th><th>L/P</th>${asList.map(a => `<th>${esc(a.title)}<br><small>(${esc(getCategoryLabel(a.category))})</small></th>`).join('')}<th>Rata F</th><th>Rata SLM</th>${stsEnabled ? '<th>STS</th>' : ''}<th>SAS</th><th>Nilai Akhir</th><th>Pred.</th><th>Status</th></tr>`,
+    rowsHtml
+  );
+  downloadBlob('\uFEFF' + html, `${baseName}.xls`, XLS_MIME);
+  toast(`Rekap nilai ${baseName}.xls berhasil diunduh (mode luring).`);
+}
+
+async function exportAttendanceExcel() {
+  const s = data.settings;
+  const cls = getClass();
+  const sub = getSubject();
+  const students = getStudents(ui.classId);
+  const sessions = getSessions(ui.classId, ui.subjectId);
+  const baseName = `Presensi_${safeFileName(sub?.code || 'MAPEL')}_${safeFileName(cls?.name || 'KELAS')}_${safeFileName(s.semester)}`;
+
+  if (isExcelJSReady()) {
+    try {
+      const wb = createStyledWorkbook();
+      const ws = wb.addWorksheet(safeSheetName(`Presensi ${sub?.code || 'Mapel'}`), {
+        views: [{ state: 'frozen', xSplit: 4, ySplit: 5 }],
+        pageSetup: getLandscapePageSetup()
+      });
+      const cols = [
+        { label: 'No', width: 5 },
+        { label: 'NIS', width: 11 },
+        { label: 'NISN', width: 14 },
+        { label: 'Nama Murid', width: 28 },
+        { label: 'L/P', width: 6 },
+        { label: 'Hadir\n(H)', width: 9 },
+        { label: 'Sakit\n(S)', width: 9 },
+        { label: 'Izin\n(I)', width: 9 },
+        { label: 'Alpa\n(A)', width: 9 },
+        { label: 'Dispen\n(D)', width: 9 },
+        { label: 'Total\nSesi', width: 9 },
+        { label: 'Kehadiran', width: 11 }
+      ];
+      ws.columns = cols.map(c => ({ width: c.width }));
+      addExcelBanner(
+        ws,
+        cols.length,
+        `REKAP PRESENSI MATA PELAJARAN · ${(sub?.name || '').toUpperCase()}`,
+        `${s.schoolName} · Kelas ${cls?.name || '-'} · Semester ${s.semester} ${s.academicYear}`,
+        `Total ${sessions.length} pertemuan tercatat · Dispensasi (D) dihitung hadir · Guru: ${s.teacherName}`
+      );
+      ws.getRow(4).height = 8;
+      const hRow = ws.getRow(5);
+      hRow.height = 28;
+      cols.forEach((c, idx) => styleHeaderCell(hRow.getCell(idx + 1), c.label));
+
+      const pctVals = [];
+      let sumH = 0, sumS = 0, sumI = 0, sumA = 0, sumD = 0;
+      students.forEach((st, idx) => {
+        const t = calcStudentAttendance(st.id, ui.classId, ui.subjectId);
+        const ratio = t.pct !== null ? t.pct / 100 : null;
+        if (ratio !== null) pctVals.push(ratio);
+        sumH += t.H; sumS += t.S; sumI += t.I; sumA += t.A; sumD += t.D;
+        const r = ws.getRow(6 + idx);
+        r.height = 20;
+        const zebra = idx % 2 === 1;
+        styleDataCell(r.getCell(1), idx + 1, { align: 'center', numFmt: '0', zebra });
+        styleDataCell(r.getCell(2), st.nis || '', { align: 'center', numFmt: '@', zebra });
+        styleDataCell(r.getCell(3), st.nisn || '', { align: 'center', numFmt: '@', zebra });
+        styleDataCell(r.getCell(4), st.name, { align: 'left', bold: true, zebra });
+        styleDataCell(r.getCell(5), st.gender || '', { align: 'center', zebra });
+        styleDataCell(r.getCell(6), t.H, { align: 'center', numFmt: '0', zebra });
+        styleDataCell(r.getCell(7), t.S, { align: 'center', numFmt: '0', zebra });
+        styleDataCell(r.getCell(8), t.I, { align: 'center', numFmt: '0', zebra });
+        styleDataCell(r.getCell(9), t.A, { align: 'center', numFmt: '0', bold: t.A > 0, color: t.A > 0 ? 'FFDC2626' : 'FF0F172A', fill: t.A > 0 ? 'FFFEF2F2' : null, zebra: !t.A && zebra });
+        styleDataCell(r.getCell(10), t.D, { align: 'center', numFmt: '0', zebra });
+        styleDataCell(r.getCell(11), t.total, { align: 'center', numFmt: '0', zebra });
+        styleDataCell(r.getCell(12), ratio, { align: 'center', numFmt: '0%', bold: true, color: ratio !== null && ratio < 0.75 ? 'FFDC2626' : 'FF0F766E', zebra });
+      });
+
+      if (students.length > 0) {
+        const endR = 5 + students.length;
+        const sRow = ws.getRow(endR + 1);
+        sRow.height = 22;
+        ws.mergeCells(endR + 1, 1, endR + 1, 5);
+        styleSummaryCell(sRow.getCell(1), 'Total / Rata-rata Kehadiran Kelas', { align: 'right', bottom: 'medium' });
+        [[6, sumH], [7, sumS], [8, sumI], [9, sumA], [10, sumD]].forEach(([c, res]) => {
+          const ltr = colLetter(c);
+          styleSummaryCell(sRow.getCell(c), { formula: `SUM(${ltr}6:${ltr}${endR})`, result: res }, { numFmt: '0', bottom: 'medium' });
+        });
+        styleSummaryCell(sRow.getCell(11), sessions.length, { numFmt: '0', bottom: 'medium' });
+        const avgRatio = pctVals.length ? pctVals.reduce((a, b) => a + b, 0) / pctVals.length : '';
+        styleSummaryCell(sRow.getCell(12), { formula: `IF(COUNT(L6:L${endR})=0,"",AVERAGE(L6:L${endR}))`, result: avgRatio }, { numFmt: '0%', bottom: 'medium' });
+      }
+
+      const buf = await wb.xlsx.writeBuffer();
+      downloadBlob(buf, `${baseName}.xlsx`, XLSX_MIME);
+      toast(`Rekap presensi ${baseName}.xlsx berhasil diunduh.`);
+      return;
+    } catch (err) {
+      console.warn('ExcelJS presensi gagal, beralih ke fallback .xls:', err);
+    }
+  }
+
+  const rowsHtml = students.map((st, i) => {
+    const t = calcStudentAttendance(st.id, ui.classId, ui.subjectId);
+    const ratio = t.pct !== null ? roundNum(t.pct / 100, 4) : null;
+    return `<tr class="${i % 2 === 1 ? 'alt' : ''}">
+      ${xlsNumCell(i + 1, '0', 'center')}
+      ${xlsTextCell(st.nis || '', 'center', true)}
+      ${xlsTextCell(st.nisn || '', 'center', true)}
+      <td class="bold">${esc(st.name)}</td>
+      ${xlsTextCell(st.gender, 'center')}
+      ${xlsNumCell(t.H, '0')}${xlsNumCell(t.S, '0')}${xlsNumCell(t.I, '0')}
+      ${xlsNumCell(t.A, '0', 'center', t.A > 0 ? 'low' : '')}
+      ${xlsNumCell(t.D, '0')}${xlsNumCell(t.total, '0')}
+      ${xlsNumCell(ratio, '0%', 'center', 'na')}
+    </tr>`;
+  }).join('');
+  const html = wrapXlsDocument(
+    `REKAP PRESENSI MATA PELAJARAN: ${(sub?.name || '').toUpperCase()}`,
+    `${s.schoolName} | Kelas: ${cls?.name || ''} | Semester: ${s.semester} ${s.academicYear} | Total ${sessions.length} pertemuan`,
+    [5, 11, 14, 28, 6, 9, 9, 9, 9, 9, 9, 11],
+    `<tr><th>No</th><th>NIS</th><th>NISN</th><th>Nama Murid</th><th>L/P</th><th>H</th><th>S</th><th>I</th><th>A</th><th>D</th><th>Total</th><th>Kehadiran</th></tr>`,
+    rowsHtml
+  );
+  downloadBlob('\uFEFF' + html, `${baseName}.xls`, XLS_MIME);
+  toast(`Rekap presensi ${baseName}.xls berhasil diunduh (mode luring).`);
 }
 
 async function copyERaporTSV() {
@@ -5308,7 +6212,9 @@ document.addEventListener('click', async e => {
       }
       break;
     }
+    case 'export-attendance-excel': exportAttendanceExcel(); break;
     case 'export-attendance-csv': exportAttendanceCSV(); break;
+    case 'export-scores-excel': exportScoresExcel(); break;
     case 'export-scores-csv': exportScoresCSV(); break;
     case 'export-report-csv': exportReportCSV(); break;
     case 'export-report-excel': exportReportExcel(); break;
