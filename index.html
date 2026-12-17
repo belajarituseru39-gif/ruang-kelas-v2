@@ -10,6 +10,8 @@
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js" defer></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js" defer></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js" defer></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js" defer></script>
 <style>
 /* =========================================================
    1. DESIGN TOKENS & RESET
@@ -1133,6 +1135,90 @@ tbody tr:hover td.sticky-col { background: #fafcfe; }
 .print-header h2 { font-size: 1.15rem; margin-bottom: 3px; }
 .print-header p { font-size: 0.82rem; color: #334155; }
 
+/* Kontainer cetak khusus & tanda tangan */
+#print-custom-root { display: none; }
+.print-signature {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+  margin-top: 24px;
+  text-align: center;
+  font-size: 0.82rem;
+  color: #0f172a;
+  break-inside: avoid;
+}
+.print-signature.cols-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.print-meta-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px 18px;
+  margin-bottom: 12px;
+  padding: 9px 12px;
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  background: #f8fafc;
+  font-size: 0.82rem;
+}
+.print-meta-grid div span {
+  display: inline-block;
+  min-width: 112px;
+  color: #475569;
+}
+.pdf-status-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  font-size: 0.82rem;
+  border: 1px solid var(--ok-border);
+  background: var(--ok-soft);
+  color: #065f46;
+}
+.pdf-status-note.warn {
+  border-color: var(--warn-border);
+  background: var(--warn-soft);
+  color: #92400e;
+}
+.pdf-preview-box {
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface-subtle);
+  font-size: 0.82rem;
+  color: var(--ink-secondary);
+}
+.pdf-preview-box strong { color: var(--ink); }
+.print-slip-page { break-after: page; page-break-after: always; }
+.print-slip-page:last-child { break-after: auto; page-break-after: auto; }
+.print-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  margin-bottom: 12px;
+}
+.print-kpi {
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  padding: 8px 10px;
+  background: #f8fafc;
+}
+.print-kpi small { display: block; font-size: 0.72rem; color: #475569; font-weight: 700; }
+.print-kpi b { display: block; font-size: 1.2rem; color: #0f172a; margin: 2px 0; }
+.print-kpi span { font-size: 0.72rem; color: #64748b; }
+.print-sec-title {
+  font-size: 0.86rem;
+  font-weight: 700;
+  color: #0f172a;
+  margin: 12px 0 6px;
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+}
+.print-sum-row td { background: #f1f5f9 !important; font-weight: 700; }
+.print-ok { background: #ecfdf5 !important; color: #047857 !important; font-weight: 700; }
+.print-low { background: #fef2f2 !important; color: #dc2626 !important; font-weight: 700; }
+.print-na { background: #f0fdfa !important; color: #0f766e !important; font-weight: 700; }
+
 /* Dialog & Toast */
 dialog#dialog {
   width: min(680px, calc(100vw - 24px));
@@ -1146,80 +1232,196 @@ dialog#dialog {
   overflow: hidden;
 }
 dialog#dialog.wide { width: min(860px, calc(100vw - 24px)); }
+dialog#dialog.xlarge { width: min(1120px, calc(100vw - 24px)); }
 dialog#dialog::backdrop {
   background: rgba(15, 23, 42, 0.5);
   backdrop-filter: blur(2px);
 }
-.dialog-head {
+/* ... existing code ... -->
+.print-low { background: #fef2f2 !important; color: #dc2626 !important; font-weight: 700; }
+.print-na { background: #f0fdfa !important; color: #0f766e !important; font-weight: 700; }
+.print-att-s { background: #eff6ff !important; color: #1d4ed8 !important; font-weight: 700; }
+.print-att-i { background: #fffbeb !important; color: #b45309 !important; font-weight: 700; }
+.print-att-d { background: #f5f3ff !important; color: #6d28d9 !important; font-weight: 700; }
+.print-doc-footer {
+  margin-top: 14px;
+  padding-top: 6px;
+  border-top: 1px solid #cbd5e1;
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 7.5px;
+  color: #64748b;
+}
+
+/* Modal Cetak / PDF dengan Pratinjau Kertas Langsung */
+.pdf-modal-layout {
+  display: grid;
+  grid-template-columns: 330px minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+.pdf-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+}
+.pdf-hint-warn {
+  padding: 8px 11px;
+  border-radius: 9px;
+  font-size: 0.78rem;
+  border: 1px solid var(--warn-border);
+  background: var(--warn-soft);
+  color: #92400e;
+  line-height: 1.4;
+}
+.pdf-preview-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+.pdf-preview-bar {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  gap: 12px;
-  padding: 15px 20px;
-  border-bottom: 1px solid var(--border);
-  background: var(--surface-subtle);
-}
-.dialog-head h3 { font-size: 1.04rem; font-weight: 800; }
-.dialog-close {
-  width: 32px;
-  height: 32px;
-  border-radius: 8px;
-  border: 1px solid var(--border);
-  background: var(--surface);
-  color: var(--ink-secondary);
-  font-size: 1rem;
-  font-weight: 700;
-}
-.dialog-close:hover { background: var(--surface-hover); color: var(--ink); }
-.dialog-content {
-  padding: 18px 20px;
-  overflow-y: auto;
-  max-height: calc(100vh - 180px);
-}
-.dialog-foot {
-  display: flex;
-  justify-content: flex-end;
-  align-items: center;
   gap: 8px;
   flex-wrap: wrap;
-  padding: 12px 20px;
-  border-top: 1px solid var(--border);
-  background: var(--surface-subtle);
-}
-
-#toast {
-  position: fixed;
-  bottom: 22px;
-  left: 50%;
-  transform: translate(-50%, 24px);
-  background: #0f172a;
-  color: #fff;
-  padding: 10px 18px;
-  border-radius: 99px;
-  font-size: 0.85rem;
+  font-size: 0.78rem;
+  color: var(--ink-secondary);
   font-weight: 600;
-  box-shadow: var(--shadow-lg);
-  opacity: 0;
-  pointer-events: none;
-  z-index: 100;
-  transition: opacity 0.2s ease, transform 0.2s ease;
-  max-width: calc(100vw - 32px);
+}
+.pdf-preview-stage {
+  background: #e2e8f0;
+  border: 1px solid var(--border-strong);
+  border-radius: 12px;
+  padding: 16px;
+  max-height: calc(100vh - 260px);
+  min-height: 360px;
+  overflow: auto;
+}
+.pdf-sheet {
+  background: #ffffff;
+  color: #0f172a;
+  margin: 0 auto;
+  padding: 20px 22px;
+  border-radius: 4px;
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.16);
+  font-size: 9.5px;
+  line-height: 1.38;
+  width: 100%;
+}
+.pdf-sheet.portrait { max-width: 620px; }
+.pdf-sheet.landscape { max-width: 900px; }
+.pdf-sheet .kop-agency { font-size: 0.85em; }
+.pdf-sheet .kop-school { font-size: 1.25em; }
+.pdf-sheet .kop-address { font-size: 0.76em; }
+.pdf-sheet .kop-contact { font-size: 0.72em; }
+.pdf-sheet .kop-logo-slot img { max-height: 52px !important; }
+.pdf-sheet .kop-doc-title { margin-bottom: 10px; }
+.pdf-sheet .kop-doc-title h2 { font-size: 1.15em; }
+.pdf-sheet .kop-doc-title p { font-size: 0.82em; }
+.pdf-sheet table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.84em;
+  margin-bottom: 8px;
+}
+.pdf-sheet th {
+  background: #0f766e;
+  color: #ffffff;
+  border: 1px solid #0d5c56;
+  padding: 4px 4px;
   text-align: center;
+  font-weight: 700;
 }
-#toast.show {
-  opacity: 1;
-  transform: translate(-50%, 0);
+.pdf-sheet td {
+  border: 1px solid #cbd5e1;
+  padding: 3.5px 4.5px;
+  vertical-align: middle;
 }
-#toast.error { background: var(--danger); }
+.pdf-sheet .table-wrap { border: 0; border-radius: 0; overflow-x: auto; }
+.pdf-sheet .report-slip {
+  padding: 0;
+  border: 0;
+  box-shadow: none;
+  max-width: none;
+  font-size: 1em;
+}
+.pdf-sheet .slip-meta { font-size: 0.9em; gap: 4px 12px; margin-bottom: 10px; }
+.pdf-sheet .slip-sign, .pdf-sheet .print-signature { font-size: 0.86em; margin-top: 16px; }
+.pdf-sheet .sign-space { height: 38px; }
+.pdf-sheet .print-kpi-grid { gap: 6px; margin-bottom: 8px; }
+.pdf-sheet .print-kpi { padding: 6px 8px; }
+.pdf-sheet .print-kpi b { font-size: 1.1em; }
+.pdf-sheet .print-sec-title { font-size: 0.88em; margin: 8px 0 4px; }
+.pdf-sheet .print-slip-page {
+  border-bottom: 2px dashed #cbd5e1;
+  padding-bottom: 18px;
+  margin-bottom: 18px;
+}
+.pdf-sheet .print-slip-page:last-child { border-bottom: 0; padding-bottom: 0; margin-bottom: 0; }
+.pdf-sheet-meta-table td {
+  border: 0 !important;
+  padding: 2px 4px !important;
+  font-size: 0.92em;
+  background: transparent !important;
+}
+.pdf-sheet-meta-box {
+  border: 1px solid #cbd5e1;
+  background: #f8fafc;
+  border-radius: 5px;
+  padding: 6px 8px;
+  margin-bottom: 10px;
+}
+.pdf-sheet-att-table th {
+  background: #334155;
+  border-color: #1e293b;
+  font-size: 0.82em;
+}
+.pdf-sheet-att-table td { text-align: center; font-weight: 700; }
+.pdf-sheet-more-note {
+  text-align: center;
+  padding: 8px 10px;
+  margin-top: 8px;
+  border: 1px dashed #94a3b8;
+  border-radius: 6px;
+  background: #f8fafc;
+  color: #475569;
+  font-size: 0.86em;
+  font-weight: 600;
+}
+.pdf-att-matrix th, .pdf-att-matrix td {
+  padding: 2.5px 2px !important;
+  font-size: 0.78em !important;
+  text-align: center !important;
+}
+.print-section-gap { margin-top: 12px; }
+.print-analysis-grid {
+  display: grid;
+  grid-template-columns: 1.15fr 1fr;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+.print-box {
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  padding: 8px 10px;
+  background: #fff;
+}
+.print-box h4 {
+  font-size: 0.86em;
+  color: #0f172a;
+  margin-bottom: 6px;
+}
+.print-comp-row { margin-bottom: 5px; font-size: 0.8em; }
+.print-comp-row-top { display: flex; justify-content: space-between; font-weight: 700; margin-bottom: 2px; }
+.print-comp-track { width: 100%; height: 6px; background: #e2e8f0; border-radius: 99px; overflow: hidden; }
+.print-comp-fill { height: 100%; background: #0f766e; border-radius: 99px; }
+.print-comp-fill.warn { background: #d97706; }
 
-/* =========================================================
-   4. RESPONSIVE & PRINT
-   ========================================================= */
-@media (max-width: 1120px) {
-  .grid-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .grid-3 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-}
-
+/* Dialog & Toast */
+/* ... existing code ... -->
 @media (max-width: 960px) {
   #sidebar { transform: translateX(-100%); }
   body.menu-open #sidebar { transform: translateX(0); box-shadow: var(--shadow-lg); }
@@ -1232,49 +1434,62 @@ dialog#dialog::backdrop {
   main#main { padding: 16px; }
   .grid-2 { grid-template-columns: 1fr !important; }
   .slip-meta { grid-template-columns: 1fr; }
+  .pdf-modal-layout { grid-template-columns: 1fr; }
+  .pdf-preview-stage { max-height: 46vh; min-height: 240px; padding: 10px; }
 }
-
-@media (max-width: 680px) {
-  #save-status, .period-pill { display: none; }
-  .grid-4, .grid-3 { grid-template-columns: 1fr; }
-  .form-grid, .form-grid-3, .form-grid-4 { grid-template-columns: 1fr; }
-  .slip-sign { grid-template-columns: 1fr; gap: 14px; }
-  .report-slip { padding: 16px; }
-  .ctx-pill-info { margin-left: 0; }
-  .display-controls button { padding: 6px 8px; font-size: 0.74rem; }
-  .att-btn { width: 30px; height: 30px; }
-  .kop-surat { gap: 8px; }
-  .kop-logo-slot { min-width: 40px; }
-  .kop-logo-slot img { max-width: 56px; max-height: 46px !important; }
-  .kop-agency { font-size: 0.74rem; }
-  .kop-school { font-size: 0.96rem; }
-  .kop-address, .kop-contact { font-size: 0.68rem; }
-  .logo-uploader { flex-direction: column; align-items: flex-start; }
-}
-
-@media print {
-  @page { size: auto; margin: 10mm 12mm; }
-  * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
-  body { background: #ffffff !important; color: #000000 !important; font-size: 11px !important; }
-  #sidebar, #menu-shade, header, footer, #toast, dialog,
-  .page-head, .context-bar, .info-banner, .tabs, .no-print { display: none !important; }
-  .workspace { margin-left: 0 !important; }
-  main#main { padding: 0 !important; max-width: none !important; }
-  .print-header { display: block !important; }
-  .card, .stat-card, .report-slip {
-    box-shadow: none !important;
-    border-color: #cbd5e1 !important;
+/* ... existing code ... -->
+  #print-custom-root td {
+    border: 1px solid #94a3b8 !important;
+    padding: 4px 5px !important;
+    vertical-align: middle !important;
+  }
+  #print-custom-root .pdf-sheet-meta-box {
+    border: 1px solid #cbd5e1 !important;
+    background: #f8fafc !important;
+    padding: 6px 10px !important;
+    margin-bottom: 10px !important;
+    border-radius: 5px !important;
+  }
+  #print-custom-root .pdf-sheet-meta-table td {
+    border: 0 !important;
+    padding: 2px 4px !important;
+    font-size: 9.5px !important;
+    background: transparent !important;
+  }
+  #print-custom-root .pdf-sheet-att-table th {
+    background: #334155 !important;
+    border-color: #1e293b !important;
+  }
+  #print-custom-root .print-analysis-grid {
+    display: grid !important;
+    grid-template-columns: 1.15fr 1fr !important;
+    gap: 12px !important;
+    margin-bottom: 12px !important;
+  }
+  #print-custom-root .print-box {
+    border: 1px solid #cbd5e1 !important;
+    border-radius: 6px !important;
+    padding: 10px !important;
     break-inside: avoid;
   }
-  .report-slip { border: 0 !important; padding: 0 !important; max-width: none !important; }
-  .table-wrap { overflow: visible !important; border: 0 !important; }
-  table { font-size: 9.5px !important; }
-  thead { display: table-header-group; }
-  tr { break-inside: avoid; }
-  th, td { padding: 5px 6px !important; border-color: #94a3b8 !important; }
-  .sticky-col { position: static !important; }
-  .kop-preview-wrap { break-inside: avoid; }
-  a { text-decoration: none !important; }
+  #print-custom-root .print-slip-page {
+    padding: 2px 0 !important;
+    margin: 0 !important;
+    border: 0 !important;
+  }
+  #print-custom-root .sign-space { height: 46px !important; }
+  #print-custom-root .table-compact th,
+  #print-custom-root .table-compact td {
+    padding: 3px 3px !important;
+    font-size: 7.4px !important;
+  }
+  #print-custom-root .table-wrap { overflow: visible !important; border: 0 !important; }
+  #print-custom-root .print-doc-footer {
+    margin-top: 12px !important;
+    padding-top: 5px !important;
+    border-top: 1px solid #cbd5e1 !important;
+  }
+  #print-custom-root tr { break-inside: avoid; page-break-inside: avoid; }
 }
 </style>
 </head>
@@ -1351,6 +1566,9 @@ dialog#dialog::backdrop {
 
   <!-- Input File Tersembunyi untuk Pulihkan JSON -->
   <input type="file" id="json-file" accept=".json,application/json" hidden>
+
+  <!-- Kontainer Khusus Cetak / PDF Rapi -->
+  <div id="print-custom-root" aria-hidden="true"></div>
 
 <script>
 (() => {
@@ -1515,7 +1733,7 @@ function downloadBlob(content, filename, mimeType) {
   setTimeout(() => {
     document.body.removeChild(a);
     URL.revokeObjectURL(url);
-  }, 400);
+  }, 5000);
 }
 
 async function copyTextSafe(text) {
@@ -1557,7 +1775,8 @@ function openDialog(title, bodyHtml, footHtml = '', wide = false) {
   const dlg = document.getElementById('dialog');
   const body = document.getElementById('dialog-body');
   if (!dlg || !body) return;
-  dlg.classList.toggle('wide', Boolean(wide));
+  dlg.classList.toggle('wide', wide === true || wide === 'wide');
+  dlg.classList.toggle('xlarge', wide === 'xlarge');
   body.innerHTML = `
     <div class="dialog-head">
       <h3>${esc(title)}</h3>
@@ -1575,6 +1794,7 @@ function openDialog(title, bodyHtml, footHtml = '', wide = false) {
 function closeDialog() {
   const dlg = document.getElementById('dialog');
   if (!dlg) return;
+  dlg.classList.remove('wide', 'xlarge');
   if (typeof dlg.close === 'function' && dlg.open) dlg.close();
   else dlg.removeAttribute('open');
 }
@@ -2679,6 +2899,7 @@ function viewAttendance() {
       <div class="page-actions">
         <button type="button" class="btn" data-action="export-attendance-excel">↓ Ekspor Excel (.xlsx)</button>
         <button type="button" class="btn" data-action="export-attendance-csv">↓ CSV</button>
+        <button type="button" class="btn" data-action="print-page" data-doc="attendance">🖨 Cetak / PDF</button>
         <button type="button" class="btn btn-primary" data-action="open-add-session">+ Pertemuan Baru</button>
       </div>
     </div>
@@ -2826,6 +3047,7 @@ function viewAssessments() {
         <button type="button" class="btn btn-soft" data-action="open-import-scores">↑ Impor Nilai</button>
         <button type="button" class="btn" data-action="export-scores-excel">↓ Excel (.xlsx)</button>
         <button type="button" class="btn" data-action="export-scores-csv">↓ CSV</button>
+        <button type="button" class="btn" data-action="print-page" data-doc="assessments">🖨 Cetak / PDF</button>
         <button type="button" class="btn btn-primary" data-action="open-add-assessment">+ Tambah Kolom Asesmen</button>
       </div>
     </div>
@@ -2889,26 +3111,25 @@ function viewAssessments() {
                     <td class="num">${idx + 1}</td>
                     <td class="sticky-col">
                       <strong>${esc(st.name)}</strong>
-                      <div style="font-size:0.72rem;color:var(--ink-muted)" class="tabular">${esc(st.nisn || st.nis || '')}</div>
+                      <br><small style="color:var(--ink-muted)">${esc(st.nisn || st.nis || '-')}</small>
                     </td>
                     ${shownAs.map(a => {
-                      const val = data.scores[st.id]?.[a.id];
-                      const hasVal = val !== undefined && val !== null && val !== '';
-                      const num = hasVal ? Number(val) : null;
-                      const clsName = num === null ? '' : (num < kktp ? 'low' : 'high');
+                      const raw = data.scores[st.id]?.[a.id];
+                      const hasVal = raw !== undefined && raw !== null && raw !== '' && !isNaN(Number(raw));
+                      const clsName = hasVal ? (Number(raw) < kktp ? 'low' : 'high') : '';
                       return `
                         <td class="num">
                           <input
                             type="number"
                             min="0"
                             max="100"
-                            step="any"
+                            step="0.1"
                             class="score-input ${clsName}"
-                            value="${hasVal ? esc(val) : ''}"
+                            value="${hasVal ? esc(raw) : ''}"
                             placeholder="-"
-                            aria-label="Nilai ${esc(a.title)} untuk ${esc(st.name)}"
                             data-score-student="${esc(st.id)}"
                             data-score-assessment="${esc(a.id)}"
+                            aria-label="Nilai ${esc(a.title)} untuk ${esc(st.name)}"
                           >
                         </td>
                       `;
@@ -2917,11 +3138,11 @@ function viewAssessments() {
                     <td class="num tabular" data-cell="avgS">${g.avgS ?? '-'}</td>
                     ${stsEnabled ? `<td class="num tabular" data-cell="avgSTS">${g.avgSTS ?? '-'}</td>` : ''}
                     <td class="num tabular" data-cell="avgSAS">${g.avgSAS ?? '-'}</td>
-                    <td class="num tabular" data-cell="final" style="font-weight:800;font-size:0.96rem;color:${g.finalScore === null ? 'inherit' : g.isTuntas ? 'var(--primary)' : 'var(--danger)'}">${g.finalScore ?? '-'}</td>
+                    <td class="num tabular" data-cell="final" style="font-weight:800;background:var(--primary-soft);color:${g.finalScore === null ? 'inherit' : g.isTuntas ? 'var(--primary)' : 'var(--danger)'}">${g.finalScore ?? '-'}</td>
                     <td class="num" data-cell="pred"><strong>${getPredicate(g.finalScore, kktp)}</strong></td>
                     <td class="num" data-cell="status">
                       ${g.finalScore !== null
-                        ? `<span class="badge ${g.isTuntas ? 'badge-ok' : 'badge-danger'}">${g.status}</span>`
+                        ? `<span class="badge ${g.isTuntas ? 'badge-ok' : 'badge-danger'}">${esc(g.status)}</span>`
                         : `<span class="badge badge-muted">-</span>`}
                     </td>
                   </tr>
@@ -2930,49 +3151,58 @@ function viewAssessments() {
             </tbody>
           </table>
         </div>
-        <div style="padding:10px 16px;background:var(--surface-subtle);border-top:1px solid var(--border);font-size:0.78rem;color:var(--ink-muted);display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px">
-          <span>Tip: Gunakan tombol <kbd>Enter</kbd> / <kbd>↑</kbd> / <kbd>↓</kbd> untuk berpindah sel ke bawah/atas. Klik judul kolom asesmen untuk mengubah atau menghapusnya.</span>
-          <span>Nilai tersimpan otomatis di perangkat ini.</span>
+        <div style="padding:10px 14px;border-top:1px solid var(--border);background:var(--surface-subtle);font-size:0.78rem;color:var(--ink-muted);display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap">
+          <span>Tip: Tekan <kbd>Enter</kbd> atau panah <kbd>↑</kbd>/<kbd>↓</kbd> untuk berpindah baris nilai dengan cepat. Klik judul kolom asesmen untuk mengubah atau menghapus.</span>
+          <span>Bobot aktif: <b>${esc(formatWeightSummary(sub))}</b> · KKTP <b>${kktp}</b></span>
         </div>
       ` : `
         <div class="empty-state">
           <h3>Belum ada murid di kelas ${esc(cls?.name || '')}</h3>
-          <p>Tambahkan daftar murid terlebih dahulu melalui menu Kelas &amp; Murid sebelum menginput nilai.</p>
+          <p>Tambahkan murid terlebih dahulu melalui menu Kelas &amp; Murid agar daftar nilai dapat diisi.</p>
           <a href="#students" data-nav="students" class="btn btn-primary">Buka Kelas &amp; Murid</a>
         </div>
       `}
     </div>
-
-    ${students.length && !allAs.length ? `
-      <div class="card" style="margin-top:16px">
-        <div class="empty-state" style="padding:20px">
-          <h3>Belum ada kolom asesmen untuk ${esc(sub?.name || '')} di ${esc(cls?.name || '')}</h3>
-          <p>Tambahkan kolom asesmen secara manual atau langsung impor tabel nilai dari Excel/CSV.</p>
-          <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap">
-            <button type="button" class="btn btn-soft" data-action="open-import-scores">↑ Impor Nilai</button>
-            <button type="button" class="btn btn-primary" data-action="open-add-assessment">+ Tambah Kolom Asesmen</button>
-          </div>
-        </div>
-      </div>
-    ` : ''}
   `;
 }
 
 /* =========================================================
    11. VIEW: ANALISIS NILAI & KETUNTASAN KKTP
    ========================================================= */
+function buildDistributionSVG(bins, kktp) {
+  const maxCount = Math.max(1, ...bins.map(b => b.count));
+  const w = 440, h = 190, baseY = 152, maxH = 112;
+  const slotW = (w - 40) / bins.length;
+  const barW = Math.min(48, slotW - 18);
+  const bars = bins.map((b, i) => {
+    const bh = b.count > 0 ? Math.max(4, (b.count / maxCount) * maxH) : 0;
+    const x = 20 + i * slotW + (slotW - barW) / 2;
+    const y = baseY - bh;
+    const color = b.max < kktp ? '#ef4444' : (b.min < kktp ? '#f59e0b' : '#0f766e');
+    return `
+      ${bh > 0 ? `<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${barW.toFixed(1)}" height="${bh.toFixed(1)}" rx="4" fill="${color}" />` : ''}
+      <text x="${(x + barW / 2).toFixed(1)}" y="${(y - 6).toFixed(1)}" text-anchor="middle" font-size="12" font-weight="700" fill="#0f172a">${b.count}</text>
+      <text x="${(x + barW / 2).toFixed(1)}" y="${baseY + 18}" text-anchor="middle" font-size="11" fill="#475569">${esc(b.label)}</text>
+    `;
+  }).join('');
+  return `
+    <svg viewBox="0 0 ${w} ${h}" role="img" aria-label="Histogram distribusi nilai akhir">
+      <line x1="16" y1="${baseY}" x2="${w - 16}" y2="${baseY}" stroke="#cbd5e1" stroke-width="1.5" />
+      ${bars}
+    </svg>
+  `;
+}
+
 function viewAnalysis() {
   const cls = getClass();
   const sub = getSubject();
   const kktp = Number(sub?.kktp || 75);
   const students = getStudents(ui.classId);
-
   const rows = students.map(st => ({
     st,
     g: calcStudentGrade(st.id, ui.classId, ui.subjectId),
     tp: calcStudentTPAndDesc(st.id, ui.classId, ui.subjectId)
   }));
-
   const validScores = rows.map(r => r.g.finalScore).filter(v => v !== null);
   const mean = avg(validScores);
   const med = median(validScores);
@@ -2982,100 +3212,53 @@ function viewAnalysis() {
   const tuntas = validScores.filter(v => v >= kktp).length;
   const remedialRows = rows.filter(r => r.g.finalScore !== null && !r.g.isTuntas).sort((a, b) => a.g.finalScore - b.g.finalScore);
 
-  // Histogram distribusi nilai (5 rentang)
   const bins = [
     { label: '< 60', min: 0, max: 59.999, count: 0 },
-    { label: '60–69', min: 60, max: 69.999, count: 0 },
-    { label: '70–79', min: 70, max: 79.999, count: 0 },
-    { label: '80–89', min: 80, max: 89.999, count: 0 },
-    { label: '90–100', min: 90, max: 100.001, count: 0 }
+    { label: '60-69', min: 60, max: 69.999, count: 0 },
+    { label: '70-79', min: 70, max: 79.999, count: 0 },
+    { label: '80-89', min: 80, max: 89.999, count: 0 },
+    { label: '90-100', min: 90, max: 100.001, count: 0 }
   ];
-  validScores.forEach(v => {
-    const b = bins.find(x => v >= x.min && v <= x.max);
-    if (b) b.count++;
-  });
-  const maxBin = Math.max(1, ...bins.map(b => b.count));
-  const chartW = 520;
-  const chartH = 210;
-  const padL = 34;
-  const padB = 34;
-  const padT = 22;
-  const plotH = chartH - padB - padT;
-  const slotW = (chartW - padL - 20) / bins.length;
-  const barW = Math.min(58, slotW - 18);
+  validScores.forEach(v => { const b = bins.find(x => v >= x.min && v <= x.max); if (b) b.count++; });
 
-  const distSvg = `
-    <svg viewBox="0 0 ${chartW} ${chartH}" role="img" aria-label="Grafik distribusi nilai akhir">
-      <line x1="${padL}" y1="${padT}" x2="${padL}" y2="${chartH - padB}" stroke="#cbd5e1" stroke-width="1"/>
-      <line x1="${padL}" y1="${chartH - padB}" x2="${chartW - 12}" y2="${chartH - padB}" stroke="#cbd5e1" stroke-width="1"/>
-      ${bins.map((b, i) => {
-        const h = (b.count / maxBin) * plotH;
-        const x = padL + i * slotW + (slotW - barW) / 2;
-        const y = chartH - padB - h;
-        const fill = b.max < kktp ? '#ef4444' : (b.min < kktp ? '#f59e0b' : '#0f766e');
-        return `
-          <rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${barW.toFixed(1)}" height="${Math.max(0, h).toFixed(1)}" rx="6" fill="${fill}" opacity="0.9"/>
-          <text x="${(x + barW / 2).toFixed(1)}" y="${(y - 6).toFixed(1)}" text-anchor="middle" font-size="12" font-weight="700" fill="#0f172a">${b.count}</text>
-          <text x="${(x + barW / 2).toFixed(1)}" y="${chartH - 14}" text-anchor="middle" font-size="11.5" font-weight="600" fill="#475569">${esc(b.label)}</text>
-        `;
-      }).join('')}
-    </svg>
-  `;
-
-  // Perbandingan antar kelas untuk mapel aktif
-  const classComp = data.classes.map(c => {
-    const scores = getStudents(c.id).map(st => calcStudentGrade(st.id, c.id, ui.subjectId).finalScore).filter(v => v !== null);
-    return { cls: c, count: scores.length, avg: avg(scores) };
-  });
-
-  // Statistik per TP
-  const tpStats = getTPs(ui.subjectId).map(tp => {
-    const scores = rows.map(r => r.tp.tpScores.find(x => x.tp.id === tp.id)?.score).filter(v => v !== undefined && v !== null);
-    const passed = scores.filter(v => v >= kktp).length;
-    return {
-      tp,
-      count: scores.length,
-      avg: scores.length ? Math.round(avg(scores) * 10) / 10 : null,
-      passPct: scores.length ? Math.round((passed / scores.length) * 100) : null
-    };
+  const tpList = getTPs(ui.subjectId);
+  const tpStats = tpList.map(tp => {
+    const sc = rows.map(r => r.tp.tpScores.find(x => x.tp.id === tp.id)?.score).filter(v => v !== undefined && v !== null);
+    const passed = sc.filter(v => v >= kktp).length;
+    return { tp, count: sc.length, avgScore: avg(sc), passedPct: sc.length ? Math.round((passed / sc.length) * 100) : null };
   });
 
   return `
     <div class="page-head">
       <div>
         <h1>Analisis Nilai &amp; Ketuntasan</h1>
-        <p>Ringkasan statistik, grafik sebaran nilai, perbandingan antar kelas, dan tindak lanjut remedial untuk <strong>${esc(sub?.name || '')}</strong>.</p>
+        <p>Ringkasan statistik, sebaran nilai, ketercapaian Tujuan Pembelajaran (TP), dan daftar remedial <strong>${esc(sub?.name || '')}</strong>.</p>
       </div>
       <div class="page-actions">
-        <button type="button" class="btn btn-primary" data-action="print-page">🖨 Cetak Analisis</button>
+        <button type="button" class="btn btn-primary" data-action="print-page" data-doc="analysis">🖨 Cetak / PDF Analisis</button>
       </div>
     </div>
 
     ${renderContextBar(true, true)}
 
-    ${renderPrintHeader(
-      `ANALISIS NILAI & KETUNTASAN KKTP · ${(sub?.name || '').toUpperCase()}`,
-      `${esc(data.settings.schoolName)} · Kelas ${esc(cls?.name || '-')} · Semester ${esc(data.settings.semester)} ${esc(data.settings.academicYear)} · KKTP: ${kktp}`
-    )}
-
     <div class="grid-4" style="margin-bottom:16px">
       <div class="stat-card">
-        <div class="stat-label">Rata-rata / Median</div>
-        <div class="stat-value">${mean !== null ? Math.round(mean * 10) / 10 : '-'}</div>
-        <div class="stat-sub">Median: ${med !== null ? Math.round(med * 10) / 10 : '-'} · SD: ${validScores.length > 1 ? Math.round(sd * 10) / 10 : '-'}</div>
+        <div class="stat-label"><span>Rata-rata Kelas</span><span class="badge badge-info">Median ${med !== null ? roundNum(med, 1) : '-'}</span></div>
+        <div class="stat-value">${mean !== null ? roundNum(mean, 1) : '-'}</div>
+        <div class="stat-sub">Simpangan baku: ${validScores.length > 1 ? roundNum(sd, 1) : '-'}</div>
       </div>
       <div class="stat-card">
-        <div class="stat-label">Tertinggi / Terendah</div>
-        <div class="stat-value">${maxS ?? '-'} <span style="font-size:1rem;color:var(--ink-muted)">/ ${minS ?? '-'}</span></div>
-        <div class="stat-sub">Rentang skor: ${maxS !== null && minS !== null ? Math.round((maxS - minS) * 10) / 10 : '-'} poin</div>
+        <div class="stat-label"><span>Tertinggi / Terendah</span><span class="badge badge-muted">Rentang</span></div>
+        <div class="stat-value">${maxS ?? '-'} / ${minS ?? '-'}</div>
+        <div class="stat-sub">Selisih ${maxS !== null && minS !== null ? roundNum(maxS - minS, 1) : '-'} poin</div>
       </div>
       <div class="stat-card">
-        <div class="stat-label">Tuntas KKTP (≥ ${kktp})</div>
-        <div class="stat-value" style="color:var(--ok)">${validScores.length ? Math.round((tuntas / validScores.length) * 100) + '%' : '-'}</div>
-        <div class="stat-sub">${tuntas} dari ${validScores.length} murid dinilai</div>
+        <div class="stat-label"><span>Tuntas KKTP (≥ ${kktp})</span><span class="badge badge-ok">${tuntas}/${validScores.length}</span></div>
+        <div class="stat-value">${validScores.length ? `${Math.round((tuntas / validScores.length) * 100)}%` : '-'}</div>
+        <div class="stat-sub">Dari ${students.length} murid di ${esc(cls?.name || '-')}</div>
       </div>
       <div class="stat-card">
-        <div class="stat-label">Perlu Remedial</div>
+        <div class="stat-label"><span>Perlu Remedial</span><span class="badge ${remedialRows.length ? 'badge-danger' : 'badge-ok'}">${remedialRows.length ? 'Tindak Lanjut' : 'Aman'}</span></div>
         <div class="stat-value" style="color:${remedialRows.length ? 'var(--danger)' : 'var(--ok)'}">${remedialRows.length}</div>
         <div class="stat-sub">Skor akhir di bawah ${kktp}</div>
       </div>
@@ -3084,28 +3267,34 @@ function viewAnalysis() {
     <div class="grid-2" style="margin-bottom:16px">
       <div class="card">
         <div class="card-head">
-          <h3>Distribusi Nilai Akhir · ${esc(cls?.name || '')}</h3>
-          <span class="badge badge-primary">KKTP ${kktp}</span>
+          <div>
+            <h3>Distribusi Nilai Akhir · ${esc(cls?.name || '')}</h3>
+            <small>Merah: di bawah rentang KKTP · Kuning: batas KKTP · Hijau: di atas KKTP</small>
+          </div>
         </div>
-        <div class="chart-box">${distSvg}</div>
+        <div class="chart-box">${buildDistributionSVG(bins, kktp)}</div>
       </div>
 
       <div class="card">
         <div class="card-head">
-          <h3>Perbandingan Rata-rata Antar Kelas</h3>
-          <span class="badge badge-muted">${esc(sub?.name || '')}</span>
+          <div>
+            <h3>Perbandingan Rata-rata Antar Kelas</h3>
+            <small>Mata pelajaran ${esc(sub?.name || '')}</small>
+          </div>
         </div>
-        <div class="stack" style="gap:12px">
-          ${classComp.map(item => {
-            const pct = item.avg !== null ? Math.min(100, Math.round(item.avg)) : 0;
+        <div class="stack" style="gap:10px">
+          ${data.classes.map(c => {
+            const sc = getStudents(c.id).map(st => calcStudentGrade(st.id, c.id, ui.subjectId).finalScore).filter(v => v !== null);
+            const cAvg = avg(sc);
+            const pct = cAvg !== null ? Math.min(100, Math.max(0, cAvg)) : 0;
             return `
               <div>
-                <div style="display:flex;justify-content:space-between;font-size:0.86rem;margin-bottom:5px">
-                  <strong>${esc(item.cls.name)} <span style="font-weight:500;color:var(--ink-muted)">(${item.count} dinilai)</span></strong>
-                  <strong class="tabular" style="color:${item.avg !== null && item.avg >= kktp ? 'var(--primary)' : 'var(--danger)'}">${item.avg !== null ? Math.round(item.avg * 10) / 10 : '-'}</strong>
+                <div style="display:flex;justify-content:space-between;font-size:0.84rem;margin-bottom:4px">
+                  <strong>${esc(c.name)} <span style="font-weight:500;color:var(--ink-muted)">(${sc.length} dinilai)</span></strong>
+                  <span class="tabular" style="font-weight:800;color:${cAvg === null ? 'var(--ink-muted)' : cAvg >= kktp ? 'var(--primary)' : 'var(--warn)'}">${cAvg !== null ? roundNum(cAvg, 1) : '-'}</span>
                 </div>
-                <div class="progress-track" style="height:10px">
-                  <div class="progress-fill" style="width:${pct}%;background:${item.avg !== null && item.avg >= kktp ? 'var(--primary)' : 'var(--warn)'}"></div>
+                <div class="progress-track">
+                  <div class="progress-fill" style="width:${pct}%;background:${cAvg !== null && cAvg < kktp ? 'var(--warn)' : 'var(--primary)'}"></div>
                 </div>
               </div>
             `;
@@ -3114,72 +3303,74 @@ function viewAnalysis() {
       </div>
     </div>
 
-    <div class="grid-2">
+    <div class="grid-2" style="align-items:start">
       <div class="card">
         <div class="card-head">
           <h3>Ketercapaian per Tujuan Pembelajaran (TP)</h3>
           <a href="#competency" data-nav="competency" class="btn btn-sm">Kelola TP</a>
         </div>
         ${tpStats.length ? `
-          <div class="stack" style="gap:12px">
-            ${tpStats.map(item => `
-              <div style="padding:11px;border:1px solid var(--border);border-radius:10px;background:var(--surface-subtle)">
-                <div style="display:flex;justify-content:space-between;gap:8px;margin-bottom:4px">
-                  <strong>${esc(item.tp.code)} · ${esc(item.tp.topic)}</strong>
-                  <span class="badge ${item.passPct === null ? 'badge-muted' : item.passPct >= 75 ? 'badge-ok' : 'badge-warn'}">${item.passPct !== null ? `${item.passPct}% Tuntas` : 'Belum diukur'}</span>
-                </div>
-                <p style="font-size:0.79rem;color:var(--ink-secondary);margin-bottom:7px">${esc(item.tp.desc)}</p>
-                <div class="progress-track"><div class="progress-fill" style="width:${item.passPct ?? 0}%;background:${(item.passPct ?? 0) >= 75 ? 'var(--ok)' : 'var(--warn)'}"></div></div>
-                <small style="color:var(--ink-muted);display:block;margin-top:4px">Rata-rata TP: <b>${item.avg ?? '-'}</b> (${item.count} murid)</small>
-              </div>
-            `).join('')}
-          </div>
-        ` : `<div class="empty-state"><p>Belum ada TP untuk mata pelajaran ini.</p></div>`}
-      </div>
-
-      <div class="card">
-        <div class="card-head">
-          <h3>Daftar Tindak Lanjut Remedial</h3>
-          <span class="badge ${remedialRows.length ? 'badge-danger' : 'badge-ok'}">${remedialRows.length} Murid</span>
-        </div>
-        ${remedialRows.length ? `
           <div class="table-wrap">
             <table>
-              <thead><tr><th>Murid</th><th class="num">NA</th><th>TP Terendah &amp; Rekomendasi</th></tr></thead>
+              <thead><tr><th>Kode</th><th>Lingkup Materi</th><th class="num">Rata TP</th><th class="num">Tuntas</th></tr></thead>
               <tbody>
-                ${remedialRows.map(r => `
+                ${tpStats.map(item => `
                   <tr>
-                    <td><strong>${esc(r.st.name)}</strong></td>
-                    <td class="num"><strong style="color:var(--danger)">${r.g.finalScore}</strong></td>
-                    <td style="font-size:0.8rem;color:var(--ink-secondary)">
-                      ${r.tp.lowest ? `<b>${esc(r.tp.lowest.tp.code)}:</b> Penguatan pada ${esc(r.tp.lowest.tp.topic)}` : 'Bimbingan latihan ulang umum pada materi semester ini.'}
+                    <td><span class="badge badge-primary">${esc(item.tp.code)}</span></td>
+                    <td><strong>${esc(item.tp.topic)}</strong></td>
+                    <td class="num tabular">${item.avgScore !== null ? roundNum(item.avgScore, 1) : '-'}</td>
+                    <td class="num">
+                      ${item.passedPct !== null
+                        ? `<span class="badge ${item.passedPct >= 75 ? 'badge-ok' : 'badge-warn'}">${item.passedPct}%</span>`
+                        : `<span class="badge badge-muted">Belum diukur</span>`}
                     </td>
                   </tr>
                 `).join('')}
               </tbody>
             </table>
           </div>
-        ` : `<div class="empty-state" style="padding:26px"><p style="margin:0">Tidak ada murid di bawah KKTP (${kktp}) pada kelas ini. Anda dapat melanjutkan ke program pengayaan!</p></div>`}
+        ` : `<div class="empty-state" style="padding:20px"><p style="margin:0">Belum ada TP untuk ${esc(sub?.name || '')}.</p></div>`}
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <h3>Daftar Tindak Lanjut Remedial (${remedialRows.length})</h3>
+        </div>
+        ${remedialRows.length ? `
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Nama Murid</th><th class="num">Nilai Akhir</th><th>Rekomendasi TP</th></tr></thead>
+              <tbody>
+                ${remedialRows.map(r => `
+                  <tr>
+                    <td><strong>${esc(r.st.name)}</strong></td>
+                    <td class="num tabular"><strong style="color:var(--danger)">${r.g.finalScore}</strong></td>
+                    <td style="font-size:0.82rem;color:var(--ink-secondary)">${r.tp.lowest ? `<b>${esc(r.tp.lowest.tp.code)}:</b> Penguatan pada ${esc(r.tp.lowest.tp.topic)}` : 'Bimbingan latihan ulang umum.'}</td>
+                  </tr>
+                `).join('')}
+              </tbody>
+            </table>
+          </div>
+        ` : `<div class="empty-state" style="padding:20px"><p style="margin:0">Seluruh murid yang dinilai telah mencapai KKTP (${kktp}).</p></div>`}
       </div>
     </div>
   `;
 }
 
 /* =========================================================
-   12. VIEW: TUJUAN PEMBELAJARAN (CP / TP)
+   12. VIEW: TUJUAN PEMBELAJARAN (TP)
    ========================================================= */
 function viewCompetency() {
   const sub = getSubject();
   const list = getTPs(ui.subjectId);
-
   return `
     <div class="page-head">
       <div>
         <h1>Tujuan Pembelajaran (TP)</h1>
-        <p>Kalimat TP digunakan untuk merangkai deskripsi capaian kompetensi otomatis pada leger &amp; rapor <strong>${esc(sub?.name || '')}</strong>.</p>
+        <p>Susun daftar TP untuk <strong>${esc(sub?.name || '')}</strong> agar deskripsi capaian kompetensi pada rapor terbentuk otomatis.</p>
       </div>
       <div class="page-actions">
-        <button type="button" class="btn" data-action="load-tp-template">Isi Contoh TP ${esc(sub?.name || '')}</button>
+        <button type="button" class="btn" data-action="load-tp-template">Muat Contoh TP</button>
         <button type="button" class="btn btn-primary" data-action="open-add-tp">+ Tambah TP</button>
       </div>
     </div>
@@ -3189,8 +3380,8 @@ function viewCompetency() {
     <div class="card">
       <div class="card-head">
         <div>
-          <h3>Daftar TP · ${esc(sub?.name || '')} (Fase ${esc(sub?.phase || 'D')})</h3>
-          <small>Saran: gunakan awalan kata kerja operasional huruf kecil, mis. <i>"menyelesaikan masalah kontekstual..."</i> agar kalimat rapor natural.</small>
+          <h3>Daftar TP · ${esc(sub?.name || '')} (${list.length})</h3>
+          <small>Tautkan TP pada kolom Asesmen agar sistem otomatis mengenali capaian tertinggi dan terendah setiap murid.</small>
         </div>
       </div>
       ${list.length ? `
@@ -3199,33 +3390,38 @@ function viewCompetency() {
             <thead>
               <tr>
                 <th style="width:90px">Kode</th>
-                <th style="width:190px">Lingkup Materi</th>
-                <th>Kalimat Deskripsi Kompetensi (Untuk Rapor)</th>
-                <th class="num" style="width:96px">Semester</th>
+                <th style="width:180px">Lingkup Materi</th>
+                <th>Deskripsi Kompetensi (untuk narasi rapor)</th>
+                <th class="num" style="width:95px">Semester</th>
+                <th class="num" style="width:110px">Terukur Di</th>
                 <th class="num" style="width:130px">Aksi</th>
               </tr>
             </thead>
             <tbody>
-              ${list.map(tp => `
-                <tr>
-                  <td><span class="badge badge-primary">${esc(tp.code)}</span></td>
-                  <td><strong>${esc(tp.topic)}</strong></td>
-                  <td style="color:var(--ink-secondary)">${esc(tp.desc)}</td>
-                  <td class="num"><span class="badge badge-muted">${esc(tp.semester || data.settings.semester)}</span></td>
-                  <td class="num" style="white-space:nowrap">
-                    <button type="button" class="btn btn-sm" data-action="edit-tp" data-id="${esc(tp.id)}">Ubah</button>
-                    <button type="button" class="btn btn-sm btn-danger" data-action="delete-tp" data-id="${esc(tp.id)}">Hapus</button>
-                  </td>
-                </tr>
-              `).join('')}
+              ${list.map(tp => {
+                const usedCount = data.assessments.filter(a => a.subjectId === ui.subjectId && (a.tpIds || []).includes(tp.id)).length;
+                return `
+                  <tr>
+                    <td><span class="badge badge-primary">${esc(tp.code)}</span></td>
+                    <td><strong>${esc(tp.topic)}</strong></td>
+                    <td style="color:var(--ink-secondary);line-height:1.45">${esc(tp.desc)}</td>
+                    <td class="num"><span class="badge badge-muted">${esc(tp.semester || data.settings.semester)}</span></td>
+                    <td class="num"><span class="badge ${usedCount ? 'badge-info' : 'badge-muted'}">${usedCount} asesmen</span></td>
+                    <td class="num" style="white-space:nowrap">
+                      <button type="button" class="btn btn-sm" data-action="edit-tp" data-id="${esc(tp.id)}">Ubah</button>
+                      <button type="button" class="btn btn-sm btn-danger" data-action="delete-tp" data-id="${esc(tp.id)}">Hapus</button>
+                    </td>
+                  </tr>
+                `;
+              }).join('')}
             </tbody>
           </table>
         </div>
       ` : `
         <div class="empty-state">
           <h3>Belum ada Tujuan Pembelajaran untuk ${esc(sub?.name || '')}</h3>
-          <p>Gunakan tombol <strong>Isi Contoh TP</strong> untuk memuat referensi otomatis sesuai mapel, atau buat sendiri.</p>
-          <button type="button" class="btn btn-primary" data-action="load-tp-template">Muat Contoh TP Sekarang</button>
+          <p>Klik <b>Muat Contoh TP</b> untuk mengisi templat cepat, atau tambahkan TP sendiri sesuai ATP Anda.</p>
+          <button type="button" class="btn btn-primary" data-action="load-tp-template">Muat Contoh TP</button>
         </div>
       `}
     </div>
@@ -3240,65 +3436,69 @@ function viewJournal() {
   const q = ui.journalSearch.trim().toLowerCase();
   const entries = data.journals
     .filter(j => j.subjectId === ui.subjectId)
-    .filter(j => !q || (j.topic || '').toLowerCase().includes(q) || (j.reflection || '').toLowerCase().includes(q))
+    .filter(j => {
+      if (!q) return true;
+      const clsName = (getClass(j.classId)?.name || '').toLowerCase();
+      return (j.topic || '').toLowerCase().includes(q)
+        || (j.reflection || '').toLowerCase().includes(q)
+        || (j.followup || '').toLowerCase().includes(q)
+        || (j.tpCode || '').toLowerCase().includes(q)
+        || clsName.includes(q);
+    })
     .sort((a, b) => (b.date || '').localeCompare(a.date || ''));
 
   return `
     <div class="page-head">
       <div>
-        <h1>Jurnal Mengajar Harian</h1>
-        <p>Dokumentasi pelaksanaan KBM per pertemuan &amp; jam pelajaran untuk supervisi kurikulum.</p>
+        <h1>Jurnal Mengajar Guru Mapel</h1>
+        <p>Dokumentasi harian pelaksanaan pembelajaran, refleksi kelas, dan tindak lanjut untuk <strong>${esc(sub?.name || '')}</strong>.</p>
       </div>
       <div class="page-actions">
-        <button type="button" class="btn" data-action="print-page">🖨 Cetak Jurnal</button>
-        <button type="button" class="btn btn-primary" data-action="open-add-journal">+ Tulis Jurnal Baru</button>
+        <button type="button" class="btn" data-action="print-page" data-doc="journal">🖨 Cetak / PDF Jurnal</button>
+        <button type="button" class="btn btn-primary" data-action="open-add-journal">+ Tulis Jurnal</button>
       </div>
     </div>
 
     ${renderContextBar(false, true)}
 
-    ${renderPrintHeader(
-      'JURNAL MENGAJAR GURU MATA PELAJARAN',
-      `${esc(data.settings.schoolName)} · Mapel: <b>${esc(sub?.name || '')}</b> · Guru: ${esc(data.settings.teacherName)} · Semester ${esc(data.settings.semester)} ${esc(data.settings.academicYear)}`
-    )}
-
     <div class="card">
-      <div class="card-head no-print">
-        <h3>Arsip Jurnal · ${esc(sub?.name || '')} (${entries.length})</h3>
-        <input type="search" class="input" placeholder="Cari topik atau refleksi..." value="${esc(ui.journalSearch)}" data-filter="journalSearch">
+      <div class="card-head">
+        <div>
+          <h3>Riwayat Jurnal · ${esc(sub?.name || '')} (${entries.length})</h3>
+          <small>Siap dicetak atau diunduh ke PDF resmi lengkap dengan kop surat dan tanda tangan Kepala Sekolah.</small>
+        </div>
+        <input type="search" class="input" placeholder="Cari topik, kelas, TP..." value="${esc(ui.journalSearch)}" data-filter="journalSearch">
       </div>
+
       ${entries.length ? `
         <div class="table-wrap">
           <table>
             <thead>
               <tr>
                 <th style="width:110px">Tanggal</th>
-                <th style="width:90px">Kelas / JP</th>
+                <th class="num" style="width:92px">Kelas / JP</th>
                 <th style="min-width:170px">Materi &amp; TP</th>
                 <th>Metode / Media</th>
                 <th class="num" style="width:82px">Tuntas</th>
-                <th style="min-width:220px">Refleksi &amp; Tindak Lanjut</th>
-                <th class="num no-print" style="width:130px">Aksi</th>
+                <th style="min-width:230px">Refleksi &amp; Tindak Lanjut</th>
+                <th class="num" style="width:124px">Aksi</th>
               </tr>
             </thead>
             <tbody>
               ${entries.map(j => {
-                const cls = getClass(j.classId);
+                const jCls = getClass(j.classId);
                 return `
                   <tr>
-                    <td><strong>${esc(formatDateID(j.date))}</strong></td>
-                    <td><b>${esc(cls?.name || '-')}</b><br><small style="color:var(--ink-muted)">JP ${esc(j.jp || '-')}</small></td>
-                    <td>
-                      <strong>${esc(j.topic)}</strong>
-                      ${j.tpCode ? `<div style="margin-top:3px"><span class="badge badge-info">${esc(j.tpCode)}</span></div>` : ''}
-                    </td>
-                    <td style="font-size:0.82rem;color:var(--ink-secondary)">${esc(j.method || '-')}</td>
+                    <td style="white-space:nowrap">${esc(formatDateID(j.date))}</td>
+                    <td class="num"><strong>${esc(jCls?.name || '-')}</strong><br><small style="color:var(--ink-muted)">JP ${esc(j.jp || '-')}</small></td>
+                    <td><strong>${esc(j.topic)}</strong>${j.tpCode ? `<br><span class="badge badge-info" style="margin-top:3px">${esc(j.tpCode)}</span>` : ''}</td>
+                    <td style="color:var(--ink-secondary)">${esc(j.method || '-')}</td>
                     <td class="num"><span class="badge ${(j.mastery ?? 0) >= 75 ? 'badge-ok' : 'badge-warn'}">${j.mastery ?? 0}%</span></td>
-                    <td style="font-size:0.82rem">
+                    <td style="font-size:0.82rem;color:var(--ink-secondary);line-height:1.45">
                       <div>${esc(j.reflection || '-')}</div>
-                      ${j.followup ? `<div style="margin-top:4px;color:var(--primary)"><b>TL:</b> ${esc(j.followup)}</div>` : ''}
+                      ${j.followup ? `<div style="margin-top:4px;color:var(--ink)"><b>TL:</b> ${esc(j.followup)}</div>` : ''}
                     </td>
-                    <td class="num no-print" style="white-space:nowrap">
+                    <td class="num" style="white-space:nowrap">
                       <button type="button" class="btn btn-sm" data-action="edit-journal" data-id="${esc(j.id)}">Ubah</button>
                       <button type="button" class="btn btn-sm btn-danger" data-action="delete-journal" data-id="${esc(j.id)}">Hapus</button>
                     </td>
@@ -3311,7 +3511,7 @@ function viewJournal() {
       ` : `
         <div class="empty-state">
           <h3>Belum ada jurnal mengajar</h3>
-          <p>Catat kegiatan mengajar Anda lengkap dengan bank refleksi cepat untuk keperluan administrasi sekolah.</p>
+          <p>Catat pelaksanaan KBM, refleksi, dan tindak lanjut untuk memudahkan evaluasi semester.</p>
           <button type="button" class="btn btn-primary" data-action="open-add-journal">+ Tulis Jurnal Pertama</button>
         </div>
       `}
@@ -3320,75 +3520,61 @@ function viewJournal() {
 }
 
 /* =========================================================
-   14. VIEW: RAPOR & LEGER MAPEL
+   14. VIEW: RAPOR, LEGER & EKSPOR
    ========================================================= */
 function viewReports() {
   const cls = getClass();
   const sub = getSubject();
   const students = getStudents(ui.classId);
-  if (!students.some(s => s.id === ui.reportStudentId)) ui.reportStudentId = students[0]?.id || '';
-
   return `
     <div class="page-head">
       <div>
-        <h1>Rapor &amp; Leger Mata Pelajaran</h1>
-        <p>Keluaran rapor &amp; leger dirancang khusus untuk <strong>1 mata pelajaran aktif (${esc(sub?.name || '')})</strong> — siap salin/impor ke <strong>e-Rapor SMP/SMA/SMK</strong>.</p>
+        <h1>Rapor, Leger &amp; Ekspor</h1>
+        <p>Pratinjau leger nilai siap e-Rapor, cetak slip laporan per murid/satu kelas, serta ekspor ke Excel, CSV, dan PDF.</p>
       </div>
       <div class="page-actions">
-        <button type="button" class="btn" data-action="copy-erapor-tsv">📋 Salin Format e-Rapor</button>
-        <button type="button" class="btn" data-action="export-report-excel">↓ Unduh Excel (.xlsx)</button>
-        <button type="button" class="btn btn-primary" data-action="print-page">🖨 Cetak / PDF</button>
+        <button type="button" class="btn" data-action="export-report-excel">↓ Excel (.xlsx)</button>
+        <button type="button" class="btn btn-primary" data-action="print-page" data-doc="${ui.reportTab === 'slip' ? 'slip' : 'leger'}">🖨 Cetak / PDF</button>
       </div>
     </div>
 
     ${renderContextBar(true, true)}
 
-    <div class="info-banner">
-      <div class="info-banner-icon">✓</div>
-      <div>
-        <strong>Tidak Perlu Mengisi Semua Mata Pelajaran.</strong>
-        Dokumen di bawah ini hanya menampilkan nilai, presensi pertemuan, dan deskripsi capaian kompetensi untuk mata pelajaran <strong>${esc(sub?.name || '')}</strong> yang Anda ampu di kelas <strong>${esc(cls?.name || '')}</strong>.
-      </div>
+    <div class="tabs no-print">
+      <button type="button" class="tab-btn ${ui.reportTab === 'leger' ? 'active' : ''}" data-report-tab="leger">Leger Mapel</button>
+      <button type="button" class="tab-btn ${ui.reportTab === 'slip' ? 'active' : ''}" data-report-tab="slip">Slip Laporan Murid</button>
+      <button type="button" class="tab-btn ${ui.reportTab === 'export' ? 'active' : ''}" data-report-tab="export">Ekspor, PDF &amp; Impor</button>
     </div>
 
-    <div class="tabs">
-      <button type="button" class="tab-btn ${ui.reportTab === 'leger' ? 'active' : ''}" data-report-tab="leger">Leger Nilai Mapel (Siap e-Rapor)</button>
-      <button type="button" class="tab-btn ${ui.reportTab === 'slip' ? 'active' : ''}" data-report-tab="slip">Slip Laporan Individual</button>
-      <button type="button" class="tab-btn ${ui.reportTab === 'export' ? 'active' : ''}" data-report-tab="export">Ekspor &amp; Impor e-Rapor</button>
-    </div>
-
-    ${ui.reportTab === 'leger' ? renderLegerTab(cls, sub, students) : ''}
-    ${ui.reportTab === 'slip' ? renderSlipTab(cls, sub, students) : ''}
-    ${ui.reportTab === 'export' ? renderExportTab(cls, sub) : ''}
+    ${ui.reportTab === 'slip'
+      ? renderSlipTab(cls, sub, students)
+      : ui.reportTab === 'export'
+        ? renderExportTab(cls, sub)
+        : renderLegerTab(cls, sub, students)}
   `;
 }
 
 function renderLegerTab(cls, sub, students) {
-  const s = data.settings;
-  const kktp = Number(sub?.kktp || 75);
   const stsEnabled = hasSTS(sub);
+  const kktp = Number(sub?.kktp || 75);
   return `
-    ${renderPrintHeader(
-      `LEGER NILAI MATA PELAJARAN · ${(sub?.name || '').toUpperCase()}`,
-      `${esc(s.schoolName)} · Kelas ${esc(cls?.name || '-')} · Semester ${esc(s.semester)} ${esc(s.academicYear)} · KKTP: ${kktp}`
-    )}
     <div class="card" style="padding:0;overflow:hidden">
       ${students.length ? `
         <div class="table-wrap" style="border:0;border-radius:0">
           <table>
             <thead>
               <tr>
-                <th class="num" style="width:40px">No</th>
-                <th style="width:110px">NISN</th>
+                <th class="num" style="width:44px">No</th>
+                <th style="width:108px">NISN</th>
                 <th style="min-width:170px">Nama Murid</th>
-                <th class="num">F</th>
-                <th class="num">SLM</th>
+                <th class="num">Rata F</th>
+                <th class="num">Rata SLM</th>
                 ${stsEnabled ? `<th class="num">STS</th>` : ''}
                 <th class="num">SAS</th>
                 <th class="num" style="background:var(--primary-soft);color:var(--primary)">NA</th>
                 <th class="num">Pred</th>
                 <th class="num">Hadir</th>
-                <th style="min-width:290px">Deskripsi Capaian Kompetensi (Otomatis e-Rapor)</th>
+                <th style="min-width:290px">Deskripsi Capaian Kompetensi</th>
               </tr>
             </thead>
             <tbody>
@@ -3399,52 +3585,52 @@ function renderLegerTab(cls, sub, students) {
                 return `
                   <tr>
                     <td class="num">${idx + 1}</td>
-                    <td class="tabular" style="font-size:0.8rem">${esc(st.nisn || st.nis || '-')}</td>
+                    <td class="tabular" style="font-size:0.8rem;color:var(--ink-secondary)">${esc(st.nisn || st.nis || '-')}</td>
                     <td><strong>${esc(st.name)}</strong></td>
                     <td class="num tabular">${g.avgF ?? '-'}</td>
                     <td class="num tabular">${g.avgS ?? '-'}</td>
                     ${stsEnabled ? `<td class="num tabular">${g.avgSTS ?? '-'}</td>` : ''}
                     <td class="num tabular">${g.avgSAS ?? '-'}</td>
-                    <td class="num tabular" style="font-weight:800;color:${g.finalScore === null ? 'inherit' : g.isTuntas ? 'var(--primary)' : 'var(--danger)'}">${g.finalScore ?? '-'}</td>
+                    <td class="num tabular" style="font-weight:800;background:var(--primary-soft);color:${g.finalScore === null ? 'inherit' : g.isTuntas ? 'var(--primary)' : 'var(--danger)'}">${g.finalScore ?? '-'}</td>
                     <td class="num"><strong>${getPredicate(g.finalScore, kktp)}</strong></td>
-                    <td class="num tabular">${att.pct !== null ? att.pct + '%' : '-'}</td>
-                    <td style="font-size:0.8rem;line-height:1.45;color:var(--ink-secondary)">${esc(tp.description)}</td>
+                    <td class="num tabular">${att.pct !== null ? `${att.pct}%` : '-'}</td>
+                    <td style="font-size:0.82rem;color:var(--ink-secondary);line-height:1.45">${esc(tp.description)}</td>
                   </tr>
                 `;
               }).join('')}
             </tbody>
           </table>
         </div>
-      ` : `<div class="empty-state"><p>Belum ada data murid di kelas ini.</p></div>`}
+      ` : `
+        <div class="empty-state">
+          <h3>Belum ada murid di kelas ${esc(cls?.name || '')}</h3>
+          <p>Tambahkan murid terlebih dahulu melalui menu Kelas &amp; Murid agar leger nilai dapat ditampilkan.</p>
+          <a href="#students" data-nav="students" class="btn btn-primary">Buka Kelas &amp; Murid</a>
+        </div>
+      `}
     </div>
   `;
 }
 
-function renderSlipTab(cls, sub, students) {
-  if (!students.length) {
-    return `<div class="card"><div class="empty-state"><p>Belum ada data murid untuk ditampilkan.</p></div></div>`;
-  }
-  const st = students.find(x => x.id === ui.reportStudentId) || students[0];
+function buildSlipInnerHtml(st, cls, sub, opts = {}) {
   const s = data.settings;
   const stsEnabled = hasSTS(sub);
-  const g = calcStudentGrade(st.id, ui.classId, ui.subjectId);
-  const tp = calcStudentTPAndDesc(st.id, ui.classId, ui.subjectId);
-  const att = calcStudentAttendance(st.id, ui.classId, ui.subjectId);
-  const classScores = students.map(x => calcStudentGrade(x.id, ui.classId, ui.subjectId).finalScore).filter(v => v !== null);
+  const kktp = Number(sub?.kktp || 75);
+  const g = calcStudentGrade(st.id, cls.id, sub.id);
+  const tp = calcStudentTPAndDesc(st.id, cls.id, sub.id);
+  const att = calcStudentAttendance(st.id, cls.id, sub.id);
+  const students = getStudents(cls.id);
+  const classScores = students.map(x => calcStudentGrade(x.id, cls.id, sub.id).finalScore).filter(v => v !== null);
   const classAvg = avg(classScores);
+  const showKop = opts.includeKop !== undefined ? Boolean(opts.includeKop) : (s.kopEnabled !== false);
+  const showSign = opts.includeSignatures !== undefined ? Boolean(opts.includeSignatures) : true;
+  const showFooter = Boolean(opts.showFooter);
 
   return `
-    <div style="display:flex;justify-content:center;align-items:center;gap:10px;margin-bottom:14px" class="no-print">
-      <label for="slip-student" style="font-size:0.84rem;font-weight:700;color:var(--ink-secondary)">Pilih Murid:</label>
-      <select id="slip-student" class="select" data-report-student>
-        ${students.map(x => `<option value="${esc(x.id)}" ${x.id === st.id ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}
-      </select>
-    </div>
-
     <div class="report-slip">
-      ${s.kopEnabled !== false ? `
+      ${showKop ? `
         <div class="slip-header has-kop">
-          ${renderKopHTML(s)}
+          ${renderKopHTML(s, true)}
           <div class="kop-doc-title">
             <h2>Laporan Capaian Hasil Belajar Mata Pelajaran</h2>
             <p>${esc(LEVELS[s.level]?.label || s.level)} · Tahun Ajaran ${esc(s.academicYear)} · Semester ${esc(s.semester)}</p>
@@ -3458,25 +3644,42 @@ function renderSlipTab(cls, sub, students) {
         </div>
       `}
 
-      <div class="slip-meta">
-        <div><span>Nama Murid</span>: <strong>${esc(st.name)}</strong></div>
-        <div><span>Kelas / Rombel</span>: <strong>${esc(cls?.name || '-')}</strong></div>
-        <div><span>NIS / NISN</span>: ${esc(st.nis || '-')} / ${esc(st.nisn || '-')}</div>
-        <div><span>Mata Pelajaran</span>: <strong>${esc(sub?.name || '-')}</strong></div>
-        <div><span>Fase / KKTP</span>: Fase ${esc(sub?.phase || 'D')} / ${sub?.kktp ?? 75}</div>
-        <div><span>Guru Pengampu</span>: ${esc(s.teacherName)}</div>
+      <div class="pdf-sheet-meta-box">
+        <table class="pdf-sheet-meta-table" style="width:100%;margin:0;border-collapse:collapse">
+          <tbody>
+            <tr>
+              <td style="width:17%;color:#475569">Nama Murid</td>
+              <td style="width:33%">: <strong>${esc(st.name)}</strong></td>
+              <td style="width:18%;color:#475569">Kelas / Rombel</td>
+              <td style="width:32%">: <strong>${esc(cls?.name || '-')}</strong></td>
+            </tr>
+            <tr>
+              <td style="color:#475569">NIS / NISN</td>
+              <td>: ${esc(st.nis || '-')} / ${esc(st.nisn || '-')}</td>
+              <td style="color:#475569">Mata Pelajaran</td>
+              <td>: <strong>${esc(sub?.name || '-')}</strong></td>
+            </tr>
+            <tr>
+              <td style="color:#475569">Fase / KKTP</td>
+              <td>: Fase ${esc(sub?.phase || 'D')} / ${kktp}</td>
+              <td style="color:#475569">Guru Pengampu</td>
+              <td>: ${esc(s.teacherName)}</td>
+            </tr>
+          </tbody>
+        </table>
       </div>
 
-      <div class="table-wrap" style="margin-bottom:16px">
+      <div class="table-wrap" style="margin-bottom:14px">
         <table>
           <thead>
             <tr>
               <th>Mata Pelajaran</th>
               <th class="num">Formatif</th>
-              <th class="num">Sumatif LM</th>
+              <th class="num">SLM</th>
               ${stsEnabled ? `<th class="num">STS</th>` : ''}
               <th class="num">SAS</th>
               <th class="num">Nilai Akhir</th>
+              <th class="num">Pred.</th>
               <th class="num">Rata Kelas</th>
               <th class="num">Status</th>
             </tr>
@@ -3488,29 +3691,30 @@ function renderSlipTab(cls, sub, students) {
               <td class="num tabular">${g.avgS ?? '-'}</td>
               ${stsEnabled ? `<td class="num tabular">${g.avgSTS ?? '-'}</td>` : ''}
               <td class="num tabular">${g.avgSAS ?? '-'}</td>
-              <td class="num tabular" style="font-size:1.05rem;font-weight:800;color:${g.isTuntas === false ? 'var(--danger)' : 'var(--primary)'}">${g.finalScore ?? '-'}</td>
-              <td class="num tabular">${classAvg !== null ? Math.round(classAvg * 10) / 10 : '-'}</td>
-              <td class="num"><strong>${esc(g.status)}</strong></td>
+              <td class="num tabular ${g.finalScore === null ? '' : g.isTuntas ? 'print-na' : 'print-low'}" style="font-size:1.05em;font-weight:800">${g.finalScore ?? '-'}</td>
+              <td class="num"><strong>${getPredicate(g.finalScore, kktp)}</strong></td>
+              <td class="num tabular">${classAvg !== null ? roundNum(classAvg, 1) : '-'}</td>
+              <td class="num ${g.finalScore === null ? '' : g.isTuntas ? 'print-ok' : 'print-low'}"><strong>${g.finalScore !== null ? esc(g.status) : '-'}</strong></td>
             </tr>
           </tbody>
         </table>
       </div>
 
-      <div style="border:1px solid var(--border-strong);border-radius:10px;padding:13px 16px;margin-bottom:16px;background:var(--surface-subtle)">
-        <div style="font-size:0.78rem;font-weight:800;text-transform:uppercase;color:var(--ink-muted);margin-bottom:4px">Deskripsi Capaian Kompetensi</div>
-        <p style="font-size:0.9rem;line-height:1.6;color:var(--ink)">${esc(tp.description)}</p>
+      <div style="border:1px solid #cbd5e1;border-radius:8px;padding:11px 14px;margin-bottom:14px;background:#f8fafc">
+        <div style="font-size:0.78em;font-weight:800;text-transform:uppercase;color:#475569;margin-bottom:4px;letter-spacing:0.02em">Deskripsi Capaian Kompetensi</div>
+        <p style="font-size:0.92em;line-height:1.55;color:#0f172a">${esc(tp.description)}</p>
       </div>
 
       ${tp.tpScores.length ? `
-        <div style="margin-bottom:16px">
-          <div style="font-size:0.8rem;font-weight:700;margin-bottom:6px">Rincian Skor per Tujuan Pembelajaran (TP):</div>
+        <div style="margin-bottom:14px">
+          <div style="font-size:0.84em;font-weight:700;margin-bottom:5px;color:#0f172a">Rincian Skor per Tujuan Pembelajaran (TP):</div>
           <div class="table-wrap">
             <table>
-              <thead><tr><th style="width:80px">Kode</th><th>Lingkup Materi</th><th class="num" style="width:90px">Skor</th></tr></thead>
+              <thead><tr><th style="width:74px">Kode</th><th>Lingkup Materi</th><th class="num" style="width:76px">Skor</th></tr></thead>
               <tbody>
                 ${tp.tpScores.map(item => `
                   <tr>
-                    <td><strong>${esc(item.tp.code)}</strong></td>
+                    <td align="center"><strong>${esc(item.tp.code)}</strong></td>
                     <td>${esc(item.tp.topic)}</td>
                     <td class="num tabular"><strong>${Math.round(item.score)}</strong></td>
                   </tr>
@@ -3521,40 +3725,75 @@ function renderSlipTab(cls, sub, students) {
         </div>
       ` : ''}
 
-      <div style="display:flex;gap:14px;flex-wrap:wrap;font-size:0.84rem;border:1px solid var(--border);border-radius:8px;padding:10px 14px">
-        <strong>Presensi Mapel (${att.total} Pertemuan):</strong>
-        <span>Hadir: <b>${att.H}</b></span>
-        <span>Sakit: <b>${att.S}</b></span>
-        <span>Izin: <b>${att.I}</b></span>
-        <span>Alpa: <b>${att.A}</b></span>
-        <span>Dispensasi: <b>${att.D}</b></span>
-        <span style="margin-left:auto">Persentase: <b>${att.pct !== null ? att.pct + '%' : '-'}</b></span>
+      <div style="margin-bottom:6px">
+        <div style="font-size:0.84em;font-weight:700;margin-bottom:5px;color:#0f172a">Rekap Presensi Mata Pelajaran (${att.total} Pertemuan):</div>
+        <table class="pdf-sheet-att-table" style="width:100%">
+          <thead>
+            <tr><th>Hadir (H)</th><th>Sakit (S)</th><th>Izin (I)</th><th>Alpa (A)</th><th>Dispensasi (D)</th><th>Persentase Hadir</th></tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>${att.H}</td>
+              <td>${att.S}</td>
+              <td>${att.I}</td>
+              <td class="${att.A > 0 ? 'print-low' : ''}">${att.A}</td>
+              <td>${att.D}</td>
+              <td class="print-na">${att.pct !== null ? `${att.pct}%` : '-'}</td>
+            </tr>
+          </tbody>
+        </table>
       </div>
 
-      <div class="slip-sign">
-        <div>
-          Mengetahui,<br>Orang Tua / Wali Murid
-          <div class="sign-space"></div>
-          ( ................................ )
+      ${showSign ? `
+        <div class="slip-sign">
+          <div>
+            Mengetahui,<br>Orang Tua / Wali Murid
+            <div class="sign-space"></div>
+            ( .............................. )
+          </div>
+          <div>
+            Mengetahui,<br>Wali Kelas ${esc(cls?.name || '')}
+            <div class="sign-space"></div>
+            <strong>${esc(cls?.homeroom || '............................')}</strong>
+          </div>
+          <div>
+            ${esc(s.city || '..............')}, ${esc(formatDateID(s.reportDate))}<br>Guru Mata Pelajaran
+            <div class="sign-space"></div>
+            <strong>${esc(s.teacherName)}</strong>${s.teacherNip ? `<br>NIP. ${esc(s.teacherNip)}` : ''}
+          </div>
         </div>
-        <div>
-          Mengetahui,<br>Wali Kelas ${esc(cls?.name || '')}
-          <div class="sign-space"></div>
-          <strong>${esc(cls?.homeroom || '............................')}</strong>
+      ` : ''}
+
+      ${showFooter ? `
+        <div class="print-doc-footer">
+          <span>Ruang Kelas · ${esc(s.schoolName)} · Slip Laporan ${esc(st.name)}</span>
+          <span>Dicetak ${esc(formatDateID(todayISO()))}</span>
         </div>
-        <div>
-          ${esc(s.city || '..............')}, ${esc(formatDateID(s.reportDate))}<br>Guru Mata Pelajaran
-          <div class="sign-space"></div>
-          <strong>${esc(s.teacherName)}</strong><br>
-          ${s.teacherNip ? `NIP. ${esc(s.teacherNip)}` : ''}
-        </div>
-      </div>
+      ` : ''}
     </div>
+  `;
+}
+
+function renderSlipTab(cls, sub, students) {
+  if (!students.length) {
+    return `<div class="card"><div class="empty-state"><p>Belum ada data murid untuk ditampilkan.</p></div></div>`;
+  }
+  const st = students.find(x => x.id === ui.reportStudentId) || students[0];
+  return `
+    <div style="display:flex;justify-content:center;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:14px" class="no-print">
+      <label for="slip-student" style="font-size:0.84rem;font-weight:700;color:var(--ink-secondary)">Pilih Murid:</label>
+      <select id="slip-student" class="select" data-report-student>
+        ${students.map(x => `<option value="${esc(x.id)}" ${x.id === st.id ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}
+      </select>
+      <button type="button" class="btn btn-sm btn-soft" data-action="print-page" data-doc="slip-batch">↓ PDF Semua Slip (${students.length})</button>
+    </div>
+    ${buildSlipInnerHtml(st, cls, sub)}
   `;
 }
 
 function renderExportTab(cls, sub) {
   const stsLabel = hasSTS(sub) ? 'STS, SAS' : 'SAS';
+  const studentCount = getStudents(ui.classId).length;
   return `
     <div class="grid-3">
       <div class="card">
@@ -3571,6 +3810,21 @@ function renderExportTab(cls, sub) {
         <h3 style="margin-bottom:6px">3. Salin ke Clipboard (TSV)</h3>
         <p style="font-size:0.84rem;color:var(--ink-secondary);margin-bottom:14px">Salin kolom NISN, Nama, Nilai Akhir, dan Deskripsi sekaligus untuk langsung ditempel (<kbd>Ctrl+V</kbd>) ke template Excel e-Rapor SMP/SMA/SMK.</p>
         <button type="button" class="btn" data-action="copy-erapor-tsv">📋 Salin Baris Siap Tempel</button>
+      </div>
+    </div>
+
+    <div class="card" style="margin-top:16px">
+      <div class="card-head" style="margin-bottom:8px">
+        <div>
+          <h3>Unduh / Cetak Format PDF Resmi · ${esc(sub?.name || '')} (${esc(cls?.name || '')})</h3>
+          <small>Hasilkan dokumen PDF vektor tajam lengkap dengan Kop Surat, logo, header tabel otomatis berulang, dan blok tanda tangan.</small>
+        </div>
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button type="button" class="btn btn-primary" data-action="print-page" data-doc="leger">↓ Cetak / PDF Leger Mapel</button>
+        <button type="button" class="btn btn-soft" data-action="print-page" data-doc="slip-batch">↓ PDF Semua Slip Kelas (${studentCount} Murid)</button>
+        <button type="button" class="btn" data-action="print-page" data-doc="assessments">🖨 PDF Rekap Nilai</button>
+        <button type="button" class="btn" data-action="print-page" data-doc="attendance">🖨 PDF Rekap Presensi</button>
       </div>
     </div>
 
@@ -6635,6 +6889,1861 @@ function backupJSON() {
 }
 
 /* =========================================================
+   17B. EKSPOR & CETAK PDF RAPI (jsPDF + autoTable & PRINT)
+   ========================================================= */
+const PAPER_SIZES = {
+  a4: { label: 'A4 (210 × 297 mm)', jsPdf: 'a4', cssW: '210mm', cssH: '297mm' },
+  f4: { label: 'F4 / Folio (215 × 330 mm)', jsPdf: [215, 330], cssW: '215mm', cssH: '330mm' }
+};
+
+let pdfLibLoaderPromise = null;
+
+function isPdfLibReady() {
+  return Boolean(window.jspdf?.jsPDF && window.jspdf.jsPDF.API && typeof window.jspdf.jsPDF.API.autoTable === 'function');
+}
+
+function loadScriptOnce(src, timeoutMs = 9000) {
+  return new Promise((resolve, reject) => {
+    const existing = [...document.scripts].find(sc => sc.src === src && sc.dataset.rkLoaded === '1');
+    if (existing) { resolve(); return; }
+    const sc = document.createElement('script');
+    sc.src = src;
+    sc.async = true;
+    const timer = setTimeout(() => {
+      sc.remove();
+      reject(new Error(`Timeout memuat ${src}`));
+    }, timeoutMs);
+    sc.onload = () => {
+      clearTimeout(timer);
+      sc.dataset.rkLoaded = '1';
+      resolve();
+    };
+    sc.onerror = () => {
+      clearTimeout(timer);
+      sc.remove();
+      reject(new Error(`Gagal memuat ${src}`));
+    };
+    document.head.appendChild(sc);
+  });
+}
+
+async function ensurePdfLibs() {
+  if (isPdfLibReady()) return true;
+  if (pdfLibLoaderPromise) return pdfLibLoaderPromise;
+  pdfLibLoaderPromise = (async () => {
+    // Tunggu sebentar jika script defer di <head> masih berjalan
+    for (let i = 0; i < 12; i++) {
+      if (isPdfLibReady()) return true;
+      await new Promise(r => setTimeout(r, 140));
+    }
+    const jspdfCdns = [
+      'https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js',
+      'https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js'
+    ];
+    const autoTableCdns = [
+      'https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js',
+      'https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.2/dist/jspdf.plugin.autotable.min.js'
+    ];
+    if (!window.jspdf?.jsPDF) {
+      for (const url of jspdfCdns) {
+        try { await loadScriptOnce(url); if (window.jspdf?.jsPDF) break; } catch (_) {}
+      }
+    }
+    if (window.jspdf?.jsPDF && !isPdfLibReady()) {
+      for (const url of autoTableCdns) {
+        try { await loadScriptOnce(url); if (isPdfLibReady()) break; } catch (_) {}
+      }
+    }
+    return isPdfLibReady();
+  })();
+  try {
+    return await pdfLibLoaderPromise;
+  } finally {
+    if (!isPdfLibReady()) pdfLibLoaderPromise = null;
+  }
+}
+
+async function normalizeLogoForPdf(dataUrl) {
+  if (!dataUrl) return null;
+  if (/^data:image\/png;base64,/i.test(dataUrl)) return { dataUrl, format: 'PNG' };
+  if (/^data:image\/jpe?g;base64,/i.test(dataUrl)) return { dataUrl, format: 'JPEG' };
+  return new Promise(resolve => {
+    const img = new Image();
+    img.onload = () => {
+      try {
+        const w = Math.max(1, img.naturalWidth || img.width || 180);
+        const h = Math.max(1, img.naturalHeight || img.height || 180);
+        const canvas = document.createElement('canvas');
+        canvas.width = w;
+        canvas.height = h;
+        const ctx = canvas.getContext('2d');
+        ctx.clearRect(0, 0, w, h);
+        ctx.drawImage(img, 0, 0, w, h);
+        resolve({ dataUrl: canvas.toDataURL('image/png'), format: 'PNG' });
+      } catch (_) {
+        resolve(null);
+      }
+    };
+    img.onerror = () => resolve(null);
+    img.src = dataUrl;
+  });
+}
+
+function getPdfDocCatalog(selectedStudentId = ui.reportStudentId) {
+  const cls = getClass();
+  const sub = getSubject();
+  const students = getStudents(ui.classId);
+  const stCount = students.length;
+  const curSt = students.find(s => s.id === selectedStudentId) || students[0] || null;
+  return {
+    leger: {
+      label: 'Leger Nilai Mapel (Siap e-Rapor)',
+      defaultOrientation: 'landscape',
+      fileBase: `Leger_${safeFileName(sub?.code || 'MAPEL')}_${safeFileName(cls?.name || 'KELAS')}_${safeFileName(data.settings.semester)}`,
+      emptyMsg: stCount ? '' : 'Belum ada data murid pada kelas ini untuk dibuat PDF leger.'
+    },
+    slip: {
+      label: `Slip Laporan Individual (${curSt ? curSt.name : 'Murid Aktif'})`,
+      defaultOrientation: 'portrait',
+      fileBase: `Slip_${safeFileName(curSt?.name || 'MURID')}_${safeFileName(sub?.code || 'MAPEL')}`,
+      emptyMsg: curSt ? '' : 'Belum ada data murid pada kelas ini untuk dibuat slip laporan.'
+    },
+    'slip-batch': {
+      label: `Semua Slip Laporan 1 Kelas (${stCount} murid · 1 hal./murid)`,
+      defaultOrientation: 'portrait',
+      fileBase: `Slip_Semua_${safeFileName(cls?.name || 'KELAS')}_${safeFileName(sub?.code || 'MAPEL')}`,
+      emptyMsg: stCount ? '' : 'Belum ada data murid pada kelas ini untuk dibuat slip laporan.'
+    },
+    assessments: {
+      label: 'Daftar Nilai Asesmen Lengkap',
+      defaultOrientation: 'landscape',
+      fileBase: `Nilai_${safeFileName(sub?.code || 'MAPEL')}_${safeFileName(cls?.name || 'KELAS')}_${safeFileName(data.settings.semester)}`,
+      emptyMsg: stCount ? '' : 'Belum ada data murid pada kelas ini untuk dicetak nilainya.'
+    },
+    attendance: {
+      label: 'Rekap Presensi Pertemuan Mapel',
+      defaultOrientation: 'landscape',
+      fileBase: `Presensi_${safeFileName(sub?.code || 'MAPEL')}_${safeFileName(cls?.name || 'KELAS')}_${safeFileName(data.settings.semester)}`,
+      emptyMsg: stCount ? '' : 'Belum ada data murid pada kelas ini untuk dicetak presensinya.'
+    },
+    analysis: {
+      label: 'Analisis Nilai & Ketuntasan KKTP',
+      defaultOrientation: 'portrait',
+      fileBase: `Analisis_${safeFileName(sub?.code || 'MAPEL')}_${safeFileName(cls?.name || 'KELAS')}_${safeFileName(data.settings.semester)}`,
+      emptyMsg: stCount ? '' : 'Belum ada data murid pada kelas ini untuk dianalisis.'
+    },
+    journal: {
+      label: 'Jurnal Mengajar Guru Mapel',
+      defaultOrientation: 'landscape',
+      fileBase: `Jurnal_${safeFileName(sub?.code || 'MAPEL')}_${safeFileName(data.settings.semester)}`,
+      emptyMsg: data.journals.filter(j => j.subjectId === ui.subjectId).length ? '' : 'Belum ada catatan jurnal untuk mata pelajaran ini.'
+    }
+  };
+}
+
+function pdfMarginX(orientation) {
+  return orientation === 'landscape' ? 12 : 13;
+}
+
+async function pdfDrawKop(doc, opts, title, line1, line2 = '') {
+  const s = data.settings;
+  const pw = doc.internal.pageSize.getWidth();
+  const mx = pdfMarginX(opts.orientation);
+  let y = 11.5;
+
+  const useKop = opts.includeKop && s.kopEnabled !== false;
+  if (useKop) {
+    const lines = getKopLines(s);
+    const hasLeft = Boolean(s.kopLogoLeft);
+    const hasRight = Boolean(s.kopLogoRight);
+    const hasAnyLogo = hasLeft || hasRight;
+    const targetLogoMm = Math.max(14, Math.min(23, Number(s.kopLogoSize || 68) * 0.27));
+    const sideSlotMm = hasAnyLogo ? targetLogoMm + 5 : 0;
+    const textMaxW = Math.max(60, pw - mx * 2 - sideSlotMm * 2);
+
+    const textSpecs = [];
+    if (lines.line1) textSpecs.push({ text: lines.line1.toUpperCase(), size: 9.5, style: 'bold', color: [15, 23, 42], lh: 4.0 });
+    if (lines.line2) textSpecs.push({ text: lines.line2.toUpperCase(), size: 9.5, style: 'bold', color: [15, 23, 42], lh: 4.0 });
+    textSpecs.push({ text: lines.school, size: 13, style: 'bold', color: [15, 23, 42], lh: 5.4 });
+    if (lines.address) textSpecs.push({ text: lines.address, size: 8, style: 'normal', color: [51, 65, 85], lh: 3.6 });
+    if (lines.contact) textSpecs.push({ text: lines.contact, size: 7.4, style: 'italic', color: [71, 85, 105], lh: 3.3 });
+
+    const wrappedBlocks = textSpecs.map(sp => {
+      doc.setFont('helvetica', sp.style);
+      doc.setFontSize(sp.size);
+      const rows = doc.splitTextToSize(sp.text, textMaxW);
+      return { ...sp, rows, blockH: rows.length * sp.lh };
+    });
+    const textTotalH = wrappedBlocks.reduce((sum, b) => sum + b.blockH, 0);
+    const bandH = Math.max(textTotalH + 2.5, hasAnyLogo ? targetLogoMm + 2.5 : 0);
+
+    const drawLogo = async (rawDataUrl, side) => {
+      if (!rawDataUrl) return;
+      try {
+        const normalized = await normalizeLogoForPdf(rawDataUrl);
+        if (!normalized) return;
+        const dims = await getImageDimensions(normalized.dataUrl);
+        const aspect = dims.width > 0 && dims.height > 0 ? dims.width / dims.height : 1;
+        let lh = Math.min(targetLogoMm, bandH - 1.5);
+        let lw = lh * aspect;
+        const maxW = sideSlotMm - 2;
+        if (lw > maxW) { lw = maxW; lh = lw / aspect; }
+        const lx = side === 'left' ? mx : (pw - mx - lw);
+        const ly = y + (bandH - lh) / 2;
+        doc.addImage(normalized.dataUrl, normalized.format, lx, ly, lw, lh, undefined, 'FAST');
+      } catch (err) {
+        console.warn('Logo kop PDF dilewati:', err);
+      }
+    };
+    if (hasLeft) await drawLogo(s.kopLogoLeft, 'left');
+    if (hasRight) await drawLogo(s.kopLogoRight, 'right');
+
+    let ty = y + (bandH - textTotalH) / 2 + (wrappedBlocks[0]?.lh || 4) * 0.72;
+    wrappedBlocks.forEach(b => {
+      doc.setFont('helvetica', b.style);
+      doc.setFontSize(b.size);
+      doc.setTextColor(...b.color);
+      b.rows.forEach(line => {
+        doc.text(line, pw / 2, ty, { align: 'center' });
+        ty += b.lh;
+      });
+    });
+
+    y += bandH + 1.5;
+    doc.setDrawColor(15, 23, 42);
+    doc.setLineWidth(0.7);
+    doc.line(mx, y, pw - mx, y);
+    doc.setLineWidth(0.25);
+    doc.line(mx, y + 1.1, pw - mx, y + 1.1);
+    y += 6.2;
+  } else {
+    doc.setFillColor(15, 118, 110);
+    doc.roundedRect(mx, y - 1.5, pw - mx * 2, 11.5, 2, 2, 'F');
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(10.8);
+    doc.setTextColor(255, 255, 255);
+    doc.text(title, mx + 4, y + 5.5, { maxWidth: pw - mx * 2 - 8 });
+    y += 13.5;
+  }
+
+  if (useKop && title) {
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(10.8);
+    doc.setTextColor(15, 23, 42);
+    doc.text(title, pw / 2, y, { align: 'center', maxWidth: pw - mx * 2 });
+    y += 4.6;
+  }
+  if (line1) {
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(8.1);
+    doc.setTextColor(51, 65, 85);
+    doc.text(line1, useKop ? pw / 2 : mx, y, { align: useKop ? 'center' : 'left', maxWidth: pw - mx * 2 });
+    y += 3.8;
+  }
+  if (line2) {
+    doc.setFont('helvetica', 'italic');
+    doc.setFontSize(7.5);
+    doc.setTextColor(100, 116, 139);
+    doc.text(line2, useKop ? pw / 2 : mx, y, { align: useKop ? 'center' : 'left', maxWidth: pw - mx * 2 });
+    y += 3.6;
+  }
+  return y + 1.5;
+}
+
+function pdfDrawSignatures(doc, startY, opts, mode = '3col', cls = null) {
+  if (!opts.includeSignatures) return startY;
+  const s = data.settings;
+  const pw = doc.internal.pageSize.getWidth();
+  const ph = doc.internal.pageSize.getHeight();
+  const mx = pdfMarginX(opts.orientation);
+  const blockH = 31;
+  let y = startY;
+  if (y + blockH > ph - 13) {
+    doc.addPage();
+    y = 16;
+  }
+
+  const usable = pw - mx * 2;
+  const dateStr = `${s.city || '..............'}, ${formatDateID(s.reportDate)}`;
+  let cols = [];
+  if (mode === 'slip') {
+    cols = [
+      { top: 'Mengetahui,', role: 'Orang Tua / Wali Murid', name: '( .............................. )', nip: '', plain: true },
+      { top: 'Mengetahui,', role: `Wali Kelas ${cls?.name || ''}`, name: cls?.homeroom || '............................', nip: '' },
+      { top: dateStr, role: 'Guru Mata Pelajaran', name: s.teacherName || '............................', nip: s.teacherNip ? `NIP. ${s.teacherNip}` : '' }
+    ];
+  } else if (mode === '2col') {
+    cols = [
+      { top: 'Mengetahui,', role: 'Kepala Sekolah', name: s.principalName || '............................', nip: s.principalNip ? `NIP. ${s.principalNip}` : '' },
+      { top: dateStr, role: 'Guru Mata Pelajaran', name: s.teacherName || '............................', nip: s.teacherNip ? `NIP. ${s.teacherNip}` : '' }
+    ];
+  } else {
+    cols = [
+      { top: 'Mengetahui,', role: 'Kepala Sekolah', name: s.principalName || '............................', nip: s.principalNip ? `NIP. ${s.principalNip}` : '' },
+      { top: 'Mengetahui,', role: `Wali Kelas ${cls?.name || ''}`, name: cls?.homeroom || '............................', nip: '' },
+      { top: dateStr, role: 'Guru Mata Pelajaran', name: s.teacherName || '............................', nip: s.teacherNip ? `NIP. ${s.teacherNip}` : '' }
+    ];
+  }
+
+  const colW = usable / cols.length;
+  cols.forEach((c, idx) => {
+    const cx = mx + colW * idx + colW / 2;
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(8.1);
+    doc.setTextColor(15, 23, 42);
+    doc.text(c.top, cx, y + 3, { align: 'center', maxWidth: colW - 4 });
+    doc.text(c.role, cx, y + 7, { align: 'center', maxWidth: colW - 4 });
+
+    doc.setFont('helvetica', c.plain ? 'normal' : 'bold');
+    doc.setFontSize(8.3);
+    const nameY = y + 22.5;
+    doc.text(c.name, cx, nameY, { align: 'center', maxWidth: colW - 4 });
+    if (!c.plain && c.name && !c.name.startsWith('...')) {
+      const nw = Math.min(colW - 10, doc.getTextWidth(c.name));
+      doc.setDrawColor(15, 23, 42);
+      doc.setLineWidth(0.25);
+      doc.line(cx - nw / 2, nameY + 0.8, cx + nw / 2, nameY + 0.8);
+    }
+    if (c.nip) {
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(7.4);
+      doc.setTextColor(51, 65, 85);
+      doc.text(c.nip, cx, nameY + 3.8, { align: 'center' });
+    }
+  });
+  return y + blockH;
+}
+
+function pdfDrawFooters(doc, footerLabel, opts = {}) {
+  if (opts.includeFooter === false) return;
+  const total = doc.getNumberOfPages();
+  const s = data.settings;
+  const mx = pdfMarginX(opts.orientation);
+  for (let i = 1; i <= total; i++) {
+    doc.setPage(i);
+    const pw = doc.internal.pageSize.getWidth();
+    const ph = doc.internal.pageSize.getHeight();
+    doc.setDrawColor(203, 213, 225);
+    doc.setLineWidth(0.2);
+    doc.line(mx, ph - 9.5, pw - mx, ph - 9.5);
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(7);
+    doc.setTextColor(100, 116, 139);
+    doc.text(`Ruang Kelas · ${s.schoolName} · ${footerLabel}`, mx, ph - 6, { maxWidth: pw - mx * 2 - 28 });
+    doc.text(`Halaman ${i} dari ${total}`, pw - mx, ph - 6, { align: 'right' });
+  }
+}
+
+async function pdfBuildLeger(doc, opts) {
+  const s = data.settings;
+  const cls = getClass();
+  const sub = getSubject();
+  const stsEnabled = hasSTS(sub);
+  const kktp = Number(sub?.kktp || 75);
+  const students = getStudents(ui.classId);
+  const mx = pdfMarginX(opts.orientation);
+
+  const y = await pdfDrawKop(
+    doc,
+    opts,
+    `LEGER NILAI MATA PELAJARAN · ${(sub?.name || '').toUpperCase()}`,
+    `${s.schoolName}${s.npsn ? ` (NPSN ${s.npsn})` : ''} · Kelas ${cls?.name || '-'} · Semester ${s.semester} ${s.academicYear}`,
+    `Fase ${sub?.phase || LEVELS[s.level]?.defaultPhase || 'D'} · KKTP: ${kktp} · Bobot: ${formatWeightSummary(sub)}${!stsEnabled ? ' (Tanpa STS)' : ''} · Guru: ${s.teacherName}`
+  );
+
+  const headRow = ['No', 'NISN', 'Nama Murid', 'L/P', 'F', 'SLM', ...(stsEnabled ? ['STS'] : []), 'SAS', 'NA', 'Pred', 'Status', 'Hadir', 'Deskripsi Capaian Kompetensi'];
+  const grades = students.map(st => calcStudentGrade(st.id, ui.classId, ui.subjectId));
+  const attList = students.map(st => calcStudentAttendance(st.id, ui.classId, ui.subjectId));
+  const colF = 4, colS = 5, colSTS = stsEnabled ? 6 : -1, colSAS = stsEnabled ? 7 : 6;
+  const colNA = colSAS + 1, colPred = colNA + 1, colStatus = colNA + 2, colAtt = colNA + 3, colDesc = colNA + 4;
+
+  const body = students.map((st, idx) => {
+    const g = grades[idx];
+    const tp = calcStudentTPAndDesc(st.id, ui.classId, ui.subjectId);
+    const att = attList[idx];
+    return [
+      idx + 1,
+      st.nisn || st.nis || '-',
+      st.name,
+      st.gender || '',
+      g.avgF ?? '-',
+      g.avgS ?? '-',
+      ...(stsEnabled ? [g.avgSTS ?? '-'] : []),
+      g.avgSAS ?? '-',
+      g.finalScore ?? '-',
+      g.finalScore !== null ? getPredicate(g.finalScore, kktp) : '-',
+      g.finalScore !== null ? g.status : '-',
+      att.pct !== null ? `${att.pct}%` : '-',
+      tp.description
+    ];
+  });
+
+  const avgOf = arr => { const v = avg(arr.filter(x => typeof x === 'number')); return v !== null ? roundNum(v, 1) : '-'; };
+  const validFinals = grades.map(g => g.finalScore).filter(v => v !== null);
+  const tuntasN = validFinals.filter(v => v >= kktp).length;
+  const sumRowStart = body.length;
+  if (students.length) {
+    body.push([
+      { content: 'Rata-rata Kelas', colSpan: 4, styles: { halign: 'right' } },
+      avgOf(grades.map(g => g.avgF)),
+      avgOf(grades.map(g => g.avgS)),
+      ...(stsEnabled ? [avgOf(grades.map(g => g.avgSTS))] : []),
+      avgOf(grades.map(g => g.avgSAS)),
+      avgOf(validFinals),
+      '-',
+      `${tuntasN}/${validFinals.length}`,
+      attList.some(a => a.pct !== null) ? `${Math.round(avg(attList.map(a => a.pct).filter(x => x !== null)))}%` : '-',
+      `Ketuntasan klasikal: ${validFinals.length ? Math.round((tuntasN / validFinals.length) * 100) : 0}% (KKTP ${kktp})`
+    ]);
+  }
+
+  const isLand = opts.orientation === 'landscape';
+  const colStyles = {
+    0: { halign: 'center', cellWidth: isLand ? 8 : 6.5 },
+    1: { halign: 'center', cellWidth: isLand ? 22 : 16 },
+    2: { halign: 'left', fontStyle: 'bold', cellWidth: isLand ? 39 : 23 },
+    3: { halign: 'center', cellWidth: isLand ? 8 : 6.5 },
+    [colF]: { halign: 'center', cellWidth: isLand ? 10 : 7.5 },
+    [colS]: { halign: 'center', cellWidth: isLand ? 10 : 7.5 },
+    ...(stsEnabled ? { [colSTS]: { halign: 'center', cellWidth: isLand ? 10 : 7.5 } } : {}),
+    [colSAS]: { halign: 'center', cellWidth: isLand ? 10 : 7.5 },
+    [colNA]: { halign: 'center', fontStyle: 'bold', cellWidth: isLand ? 11 : 8 },
+    [colPred]: { halign: 'center', fontStyle: 'bold', cellWidth: isLand ? 9.5 : 7 },
+    [colStatus]: { halign: 'center', cellWidth: isLand ? 18 : 13.5 },
+    [colAtt]: { halign: 'center', cellWidth: isLand ? 11.5 : 9 },
+    [colDesc]: { halign: 'left', fontSize: isLand ? 7.1 : 6.2, cellWidth: 'auto' }
+  };
+
+  doc.autoTable({
+    startY: y,
+    margin: { top: 14, left: mx, right: mx, bottom: 14 },
+    head: [headRow],
+    body,
+    theme: 'grid',
+    rowPageBreak: 'avoid',
+    styles: { font: 'helvetica', fontSize: isLand ? 7.6 : 6.5, cellPadding: isLand ? 2 : 1.5, textColor: [15, 23, 42], lineColor: [203, 213, 225], lineWidth: 0.18, valign: 'middle' },
+    headStyles: { fillColor: [15, 118, 110], textColor: 255, fontStyle: 'bold', halign: 'center', fontSize: isLand ? 7.7 : 6.6, lineColor: [13, 92, 86] },
+    alternateRowStyles: { fillColor: [248, 250, 252] },
+    columnStyles: colStyles,
+    didParseCell(hook) {
+      if (hook.section === 'head') {
+        hook.cell.styles.halign = 'center';
+        return;
+      }
+      if (hook.row.index >= sumRowStart) {
+        hook.cell.styles.fillColor = [241, 245, 249];
+        hook.cell.styles.fontStyle = 'bold';
+        return;
+      }
+      const g = grades[hook.row.index];
+      if (!g || g.finalScore === null) return;
+      if (hook.column.index === colNA) {
+        hook.cell.styles.fillColor = g.isTuntas ? [240, 253, 250] : [254, 242, 242];
+        hook.cell.styles.textColor = g.isTuntas ? [15, 118, 110] : [220, 38, 38];
+      }
+      if (hook.column.index === colStatus) {
+        hook.cell.styles.fillColor = g.isTuntas ? [236, 253, 245] : [254, 242, 242];
+        hook.cell.styles.textColor = g.isTuntas ? [4, 120, 87] : [185, 28, 28];
+        hook.cell.styles.fontStyle = 'bold';
+      }
+    }
+  });
+
+  pdfDrawSignatures(doc, (doc.lastAutoTable?.finalY || y) + 7, opts, '3col', cls);
+}
+
+async function pdfDrawSingleSlipPage(doc, st, cls, sub, opts) {
+  const s = data.settings;
+  const stsEnabled = hasSTS(sub);
+  const kktp = Number(sub?.kktp || 75);
+  const g = calcStudentGrade(st.id, cls.id, sub.id);
+  const tp = calcStudentTPAndDesc(st.id, cls.id, sub.id);
+  const att = calcStudentAttendance(st.id, cls.id, sub.id);
+  const classScores = getStudents(cls.id).map(x => calcStudentGrade(x.id, cls.id, sub.id).finalScore).filter(v => v !== null);
+  const classAvg = avg(classScores);
+  const pw = doc.internal.pageSize.getWidth();
+  const ph = doc.internal.pageSize.getHeight();
+  const mx = pdfMarginX(opts.orientation);
+  const usable = pw - mx * 2;
+
+  let y = await pdfDrawKop(
+    doc,
+    opts,
+    'LAPORAN CAPAIAN HASIL BELAJAR MATA PELAJARAN',
+    `${LEVELS[s.level]?.label || s.level} · Tahun Ajaran ${s.academicYear} · Semester ${s.semester}`
+  );
+  y += 1;
+
+  // Kotak identitas murid berbasis autoTable agar nama panjang tidak saling bertumpuk
+  doc.autoTable({
+    startY: y,
+    margin: { left: mx, right: mx },
+    body: [
+      ['Nama Murid', `: ${st.name}`, 'Kelas / Rombel', `: ${cls?.name || '-'}`],
+      ['NIS / NISN', `: ${st.nis || '-'} / ${st.nisn || '-'}`, 'Mata Pelajaran', `: ${sub?.name || '-'}`],
+      ['Fase / KKTP', `: Fase ${sub?.phase || 'D'} / ${kktp}`, 'Guru Pengampu', `: ${s.teacherName || '-'}`]
+    ],
+    theme: 'plain',
+    styles: { font: 'helvetica', fontSize: 8.3, cellPadding: { top: 1.6, right: 2, bottom: 1.6, left: 2.5 }, textColor: [15, 23, 42], fillColor: [248, 250, 252] },
+    columnStyles: {
+      0: { cellWidth: usable * 0.14, textColor: [71, 85, 105] },
+      1: { cellWidth: usable * 0.36, fontStyle: 'bold' },
+      2: { cellWidth: usable * 0.15, textColor: [71, 85, 105] },
+      3: { cellWidth: usable * 0.35, fontStyle: 'bold' }
+    },
+    didDrawPage() {},
+    tableLineColor: [203, 213, 225],
+    tableLineWidth: 0.25
+  });
+  y = (doc.lastAutoTable?.finalY || y) + 5.5;
+
+  // Tabel nilai ringkas lengkap dengan Predikat
+  const gHead = ['Mata Pelajaran', 'Formatif', 'SLM', ...(stsEnabled ? ['STS'] : []), 'SAS', 'Nilai Akhir', 'Pred.', 'Rata Kelas', 'Status'];
+  const gRow = [
+    sub?.name || '-',
+    g.avgF ?? '-',
+    g.avgS ?? '-',
+    ...(stsEnabled ? [g.avgSTS ?? '-'] : []),
+    g.avgSAS ?? '-',
+    g.finalScore ?? '-',
+    g.finalScore !== null ? getPredicate(g.finalScore, kktp) : '-',
+    classAvg !== null ? roundNum(classAvg, 1) : '-',
+    g.finalScore !== null ? g.status : '-'
+  ];
+  const naCol = stsEnabled ? 5 : 4;
+  const predCol = naCol + 1;
+  const stCol = naCol + 3;
+
+  doc.autoTable({
+    startY: y,
+    margin: { left: mx, right: mx },
+    head: [gHead],
+    body: [gRow],
+    theme: 'grid',
+    styles: { font: 'helvetica', fontSize: 8.5, cellPadding: 2.8, halign: 'center', valign: 'middle', textColor: [15, 23, 42], lineColor: [203, 213, 225] },
+    headStyles: { fillColor: [15, 118, 110], textColor: 255, fontStyle: 'bold', fontSize: 8.2, halign: 'center' },
+    columnStyles: { 0: { halign: 'left', fontStyle: 'bold' } },
+    didParseCell(hook) {
+      if (hook.section === 'head') { hook.cell.styles.halign = 'center'; return; }
+      if (hook.column.index === naCol) {
+        hook.cell.styles.fontStyle = 'bold';
+        hook.cell.styles.fontSize = 10;
+        if (g.finalScore !== null) {
+          hook.cell.styles.textColor = g.isTuntas ? [15, 118, 110] : [220, 38, 38];
+          hook.cell.styles.fillColor = g.isTuntas ? [240, 253, 250] : [254, 242, 242];
+        }
+      }
+      if (hook.column.index === predCol) hook.cell.styles.fontStyle = 'bold';
+      if (hook.column.index === stCol && g.finalScore !== null) {
+        hook.cell.styles.fontStyle = 'bold';
+        hook.cell.styles.textColor = g.isTuntas ? [4, 120, 87] : [185, 28, 28];
+        hook.cell.styles.fillColor = g.isTuntas ? [236, 253, 245] : [254, 242, 242];
+      }
+    }
+  });
+  y = (doc.lastAutoTable?.finalY || y) + 5.5;
+
+  // Box deskripsi capaian kompetensi
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(8.7);
+  const descLines = doc.splitTextToSize(tp.description || '-', usable - 8);
+  const descBoxH = Math.max(17, descLines.length * 4.4 + 9.5);
+  if (y + descBoxH > ph - 16) { doc.addPage(); y = 16; }
+  doc.setFillColor(248, 250, 252);
+  doc.setDrawColor(148, 163, 184);
+  doc.setLineWidth(0.25);
+  doc.roundedRect(mx, y, usable, descBoxH, 1.8, 1.8, 'FD');
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(7.4);
+  doc.setTextColor(71, 85, 105);
+  doc.text('DESKRIPSI CAPAIAN KOMPETENSI', mx + 4, y + 5.2);
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(8.7);
+  doc.setTextColor(15, 23, 42);
+  doc.text(descLines, mx + 4, y + 10.2);
+  y += descBoxH + 5.5;
+
+  // Rincian skor per TP
+  if (tp.tpScores.length) {
+    if (y + 20 > ph - 16) { doc.addPage(); y = 16; }
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(8.2);
+    doc.setTextColor(15, 23, 42);
+    doc.text('Rincian Skor per Tujuan Pembelajaran (TP):', mx, y);
+    y += 2.3;
+    doc.autoTable({
+      startY: y,
+      margin: { top: 14, left: mx, right: mx, bottom: 14 },
+      head: [['Kode', 'Lingkup Materi', 'Skor']],
+      body: tp.tpScores.map(item => [item.tp.code, item.tp.topic, Math.round(item.score)]),
+      theme: 'grid',
+      rowPageBreak: 'avoid',
+      styles: { font: 'helvetica', fontSize: 8.1, cellPadding: 2.2, textColor: [15, 23, 42], lineColor: [203, 213, 225] },
+      headStyles: { fillColor: [30, 41, 59], textColor: 255, fontStyle: 'bold', halign: 'center' },
+      columnStyles: { 0: { cellWidth: 22, fontStyle: 'bold', halign: 'center' }, 2: { cellWidth: 20, halign: 'center', fontStyle: 'bold' } },
+      didParseCell(hook) { if (hook.section === 'head') hook.cell.styles.halign = 'center'; }
+    });
+    y = (doc.lastAutoTable?.finalY || y) + 5.5;
+  }
+
+  // Tabel presensi rapi anti-tumpang-tindih
+  if (y + 20 > ph - 16) { doc.addPage(); y = 16; }
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(8.2);
+  doc.setTextColor(15, 23, 42);
+  doc.text(`Rekap Presensi Mata Pelajaran (${att.total} Pertemuan):`, mx, y);
+  y += 2.3;
+  doc.autoTable({
+    startY: y,
+    margin: { left: mx, right: mx, bottom: 14 },
+    head: [['Hadir (H)', 'Sakit (S)', 'Izin (I)', 'Alpa (A)', 'Dispensasi (D)', 'Persentase Hadir']],
+    body: [[att.H, att.S, att.I, att.A, att.D, att.pct !== null ? `${att.pct}%` : '-']],
+    theme: 'grid',
+    styles: { font: 'helvetica', fontSize: 8.4, cellPadding: 2.5, halign: 'center', valign: 'middle', fontStyle: 'bold', textColor: [15, 23, 42], lineColor: [203, 213, 225] },
+    headStyles: { fillColor: [51, 65, 85], textColor: 255, fontStyle: 'bold', fontSize: 7.9, halign: 'center' },
+    didParseCell(hook) {
+      if (hook.section !== 'body') return;
+      if (hook.column.index === 3 && att.A > 0) {
+        hook.cell.styles.fillColor = [254, 242, 242];
+        hook.cell.styles.textColor = [220, 38, 38];
+      }
+      if (hook.column.index === 5) {
+        hook.cell.styles.fillColor = [240, 253, 250];
+        hook.cell.styles.textColor = [15, 118, 110];
+      }
+    }
+  });
+  y = (doc.lastAutoTable?.finalY || y) + 6;
+
+  pdfDrawSignatures(doc, y, opts, 'slip', cls);
+}
+
+async function pdfBuildAssessments(doc, opts) {
+  const s = data.settings;
+  const cls = getClass();
+  const sub = getSubject();
+  const stsEnabled = hasSTS(sub);
+  const kktp = Number(sub?.kktp || 75);
+  const students = getStudents(ui.classId);
+  const asList = getAssessments(ui.classId, ui.subjectId);
+  const grades = students.map(st => calcStudentGrade(st.id, ui.classId, ui.subjectId));
+  const mx = pdfMarginX(opts.orientation);
+
+  const y = await pdfDrawKop(
+    doc,
+    opts,
+    `DAFTAR NILAI ASESMEN · ${(sub?.name || '').toUpperCase()}`,
+    `${s.schoolName} · Kelas ${cls?.name || '-'} · Semester ${s.semester} ${s.academicYear} · KKTP: ${kktp}`,
+    `Bobot Aktif: ${formatWeightSummary(sub)}${!stsEnabled ? ' (Tanpa STS)' : ''} · Guru Pengampu: ${s.teacherName}`
+  );
+
+  const hasAs = asList.length > 0;
+  const fixedTitles = ['No', 'NISN', 'Nama Murid', 'L/P'];
+  const sumTitles = ['F', 'SLM', ...(stsEnabled ? ['STS'] : []), 'SAS', 'NA', 'Pred', 'Status'];
+
+  const head = hasAs
+    ? [
+        [
+          ...fixedTitles.map(t => ({ content: t, rowSpan: 2 })),
+          ...asList.map(a => a.title),
+          ...sumTitles.map(t => ({ content: t, rowSpan: 2 }))
+        ],
+        asList.map(a => getCategoryLabel(a.category))
+      ]
+    : [[...fixedTitles, ...sumTitles]];
+
+  const asStartCol = fixedTitles.length;
+  const sumStartCol = asStartCol + asList.length;
+  const naCol = sumStartCol + (stsEnabled ? 4 : 3);
+  const stCol = naCol + 2;
+
+  const body = students.map((st, idx) => {
+    const g = grades[idx];
+    return [
+      idx + 1,
+      st.nisn || st.nis || '-',
+      st.name,
+      st.gender || '',
+      ...asList.map(a => {
+        const v = toNumOrNull(data.scores[st.id]?.[a.id]);
+        return v !== null ? v : '-';
+      }),
+      g.avgF ?? '-',
+      g.avgS ?? '-',
+      ...(stsEnabled ? [g.avgSTS ?? '-'] : []),
+      g.avgSAS ?? '-',
+      g.finalScore ?? '-',
+      g.finalScore !== null ? getPredicate(g.finalScore, kktp) : '-',
+      g.finalScore !== null ? g.status : '-'
+    ];
+  });
+
+  const sumRowStart = body.length;
+  const statLine = (label, fn) => [
+    { content: label, colSpan: 4, styles: { halign: 'right' } },
+    ...asList.map(a => {
+      const vals = students.map(st => toNumOrNull(data.scores[st.id]?.[a.id])).filter(v => v !== null);
+      return vals.length ? fn(vals) : '-';
+    }),
+    ...['avgF', 'avgS', ...(stsEnabled ? ['avgSTS'] : []), 'avgSAS', 'finalScore'].map(k => {
+      const vals = grades.map(g => g[k]).filter(v => v !== null);
+      return vals.length ? fn(vals) : '-';
+    }),
+    '-',
+    '-'
+  ];
+  if (students.length) {
+    body.push(statLine('Rata-rata Kelas', vals => roundNum(avg(vals), 1)));
+    body.push(statLine('Nilai Tertinggi', vals => Math.max(...vals)));
+    body.push(statLine('Nilai Terendah', vals => Math.min(...vals)));
+    const validFinals = grades.map(g => g.finalScore).filter(v => v !== null);
+    const passed = validFinals.filter(v => v >= kktp).length;
+    body.push([
+      { content: `Ketuntasan Klasikal (KKTP ${kktp})`, colSpan: naCol, styles: { halign: 'right' } },
+      { content: validFinals.length ? `${passed}/${validFinals.length} (${Math.round((passed / validFinals.length) * 100)}%)` : '-', colSpan: 3, styles: { halign: 'center', fillColor: [236, 253, 245], textColor: [4, 120, 87] } }
+    ]);
+  }
+
+  const totalCols = fixedTitles.length + asList.length + sumTitles.length;
+  const isLand = opts.orientation === 'landscape';
+  const fontSz = totalCols > 18 ? (isLand ? 6.0 : 5.4) : totalCols > 14 ? (isLand ? 6.6 : 5.8) : (isLand ? 7.4 : 6.5);
+  const colStyles = {
+    0: { halign: 'center', cellWidth: isLand ? 7.5 : 6.5 },
+    1: { halign: 'center', cellWidth: isLand ? (totalCols > 16 ? 16 : 20) : 14 },
+    2: { halign: 'left', fontStyle: 'bold', cellWidth: isLand ? (totalCols > 16 ? 29 : 38) : 24 },
+    3: { halign: 'center', cellWidth: isLand ? 7 : 6 }
+  };
+
+  doc.autoTable({
+    startY: y,
+    margin: { top: 14, left: mx, right: mx, bottom: 14 },
+    head,
+    body,
+    theme: 'grid',
+    rowPageBreak: 'avoid',
+    styles: { font: 'helvetica', fontSize: fontSz, cellPadding: totalCols > 16 ? 1.3 : 1.8, halign: 'center', valign: 'middle', textColor: [15, 23, 42], lineColor: [203, 213, 225], lineWidth: 0.16 },
+    headStyles: { fillColor: [15, 118, 110], textColor: 255, fontStyle: 'bold', fontSize: fontSz, halign: 'center', lineColor: [13, 92, 86] },
+    alternateRowStyles: { fillColor: [248, 250, 252] },
+    columnStyles: colStyles,
+    didParseCell(hook) {
+      if (hook.section === 'head') {
+        hook.cell.styles.halign = 'center';
+        if (hook.row.index === 1 && hasAs) {
+          const aIdx = hook.column.index - asStartCol;
+          const a = asList[aIdx];
+          if (a) {
+            hook.cell.styles.fillColor = a.category === 'formatif' ? [3, 105, 161]
+              : a.category === 'sts' ? [180, 83, 9]
+              : a.category === 'sas' ? [109, 40, 217]
+              : [17, 94, 89];
+            hook.cell.styles.fontSize = Math.max(5.2, fontSz - 0.5);
+          }
+        } else if (hook.column.index >= sumStartCol) {
+          hook.cell.styles.fillColor = hook.column.index === naCol ? [13, 92, 86] : [30, 41, 59];
+        }
+        return;
+      }
+      if (hook.row.index >= sumRowStart) {
+        hook.cell.styles.fillColor = hook.row.index === sumRowStart + 3 ? [236, 253, 245] : [241, 245, 249];
+        hook.cell.styles.fontStyle = 'bold';
+        return;
+      }
+      if (hook.column.index >= asStartCol && hook.column.index < sumStartCol) {
+        const val = toNumOrNull(hook.cell.raw);
+        if (val !== null && val < kktp) {
+          hook.cell.styles.textColor = [220, 38, 38];
+          hook.cell.styles.fillColor = [254, 242, 242];
+        }
+      }
+      const g = grades[hook.row.index];
+      if (!g || g.finalScore === null) return;
+      if (hook.column.index === naCol) {
+        hook.cell.styles.fontStyle = 'bold';
+        hook.cell.styles.fillColor = g.isTuntas ? [240, 253, 250] : [254, 242, 242];
+        hook.cell.styles.textColor = g.isTuntas ? [15, 118, 110] : [220, 38, 38];
+      }
+      if (hook.column.index === stCol) {
+        hook.cell.styles.fontStyle = 'bold';
+        hook.cell.styles.fillColor = g.isTuntas ? [236, 253, 245] : [254, 242, 242];
+        hook.cell.styles.textColor = g.isTuntas ? [4, 120, 87] : [185, 28, 28];
+      }
+    }
+  });
+
+  pdfDrawSignatures(doc, (doc.lastAutoTable?.finalY || y) + 7, opts, '3col', cls);
+}
+
+async function pdfBuildAttendance(doc, opts) {
+  const s = data.settings;
+  const cls = getClass();
+  const sub = getSubject();
+  const students = getStudents(ui.classId);
+  const sessions = getSessions(ui.classId, ui.subjectId);
+  const mx = pdfMarginX(opts.orientation);
+
+  let y = await pdfDrawKop(
+    doc,
+    opts,
+    `REKAP PRESENSI MATA PELAJARAN · ${(sub?.name || '').toUpperCase()}`,
+    `${s.schoolName} · Kelas ${cls?.name || '-'} · Semester ${s.semester} ${s.academicYear}`,
+    `Total ${sessions.length} pertemuan tercatat · Dispensasi (D) dihitung hadir · Guru: ${s.teacherName}`
+  );
+
+  let sumH = 0, sumS = 0, sumI = 0, sumA = 0, sumD = 0;
+  const pcts = [];
+  const body = students.map((st, idx) => {
+    const t = calcStudentAttendance(st.id, ui.classId, ui.subjectId);
+    sumH += t.H; sumS += t.S; sumI += t.I; sumA += t.A; sumD += t.D;
+    if (t.pct !== null) pcts.push(t.pct);
+    return [idx + 1, st.nis || '-', st.nisn || '-', st.name, st.gender || '', t.H, t.S, t.I, t.A, t.D, t.total, t.pct !== null ? `${t.pct}%` : '-'];
+  });
+  const sumRowIdx = body.length;
+  if (students.length) {
+    body.push([
+      { content: 'Total / Rata-rata Kehadiran Kelas', colSpan: 5, styles: { halign: 'right' } },
+      sumH, sumS, sumI, sumA, sumD, sessions.length,
+      pcts.length ? `${Math.round(avg(pcts))}%` : '-'
+    ]);
+  }
+
+  doc.autoTable({
+    startY: y,
+    margin: { top: 14, left: mx, right: mx, bottom: 14 },
+    head: [['No', 'NIS', 'NISN', 'Nama Murid', 'L/P', 'Hadir (H)', 'Sakit (S)', 'Izin (I)', 'Alpa (A)', 'Dispen (D)', 'Total', 'Hadir (%)']],
+    body,
+    theme: 'grid',
+    rowPageBreak: 'avoid',
+    styles: { font: 'helvetica', fontSize: 8.0, cellPadding: 2.1, halign: 'center', valign: 'middle', textColor: [15, 23, 42], lineColor: [203, 213, 225] },
+    headStyles: { fillColor: [15, 118, 110], textColor: 255, fontStyle: 'bold', halign: 'center' },
+    alternateRowStyles: { fillColor: [248, 250, 252] },
+    columnStyles: { 0: { cellWidth: 8.5 }, 3: { halign: 'left', fontStyle: 'bold' } },
+    didParseCell(hook) {
+      if (hook.section === 'head') { hook.cell.styles.halign = 'center'; return; }
+      if (hook.row.index === sumRowIdx) {
+        hook.cell.styles.fillColor = [241, 245, 249];
+        hook.cell.styles.fontStyle = 'bold';
+        return;
+      }
+      if (hook.column.index === 8 && Number(hook.cell.raw) > 0) {
+        hook.cell.styles.textColor = [220, 38, 38];
+        hook.cell.styles.fillColor = [254, 242, 242];
+        hook.cell.styles.fontStyle = 'bold';
+      }
+      if (hook.column.index === 11) {
+        hook.cell.styles.fontStyle = 'bold';
+        hook.cell.styles.textColor = [15, 118, 110];
+      }
+    }
+  });
+  y = (doc.lastAutoTable?.finalY || y) + 6;
+
+  const chronoSessions = [...sessions].reverse();
+  if (chronoSessions.length && opts.includeAttMatrix !== false) {
+    const chunkSize = opts.orientation === 'landscape' ? 14 : 9;
+    for (let start = 0; start < chronoSessions.length; start += chunkSize) {
+      const slice = chronoSessions.slice(start, start + chunkSize);
+      if (y > doc.internal.pageSize.getHeight() - 48) { doc.addPage(); y = 16; }
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(8.4);
+      doc.setTextColor(15, 23, 42);
+      doc.text(
+        chronoSessions.length > chunkSize
+          ? `Matriks Kehadiran per Pertemuan (Bagian ${Math.floor(start / chunkSize) + 1})`
+          : 'Matriks Kehadiran per Pertemuan',
+        mx,
+        y
+      );
+      y += 2.3;
+
+      const mHead = ['No', 'Nama Murid', ...slice.map(ses => `P${ses.meetingNo || '-'}\n${String(ses.date || '').slice(5)}`)];
+      const mBody = students.map((st, idx) => [
+        idx + 1,
+        st.name,
+        ...slice.map(ses => ses.records?.[st.id] || 'H')
+      ]);
+
+      doc.autoTable({
+        startY: y,
+        margin: { top: 14, left: mx, right: mx, bottom: 14 },
+        head: [mHead],
+        body: mBody,
+        theme: 'grid',
+        rowPageBreak: 'avoid',
+        styles: { font: 'helvetica', fontSize: 7.2, cellPadding: 1.6, halign: 'center', valign: 'middle', textColor: [15, 23, 42], lineColor: [203, 213, 225] },
+        headStyles: { fillColor: [30, 41, 59], textColor: 255, fontStyle: 'bold', fontSize: 6.7, halign: 'center' },
+        alternateRowStyles: { fillColor: [248, 250, 252] },
+        columnStyles: { 0: { cellWidth: 8 }, 1: { halign: 'left', fontStyle: 'bold', cellWidth: opts.orientation === 'landscape' ? 46 : 36 } },
+        didParseCell(hook) {
+          if (hook.section === 'head') { hook.cell.styles.halign = 'center'; return; }
+          if (hook.column.index >= 2) {
+            const v = hook.cell.raw;
+            hook.cell.styles.fontStyle = 'bold';
+            if (v === 'A') { hook.cell.styles.fillColor = [254, 242, 242]; hook.cell.styles.textColor = [220, 38, 38]; }
+            else if (v === 'S') { hook.cell.styles.fillColor = [239, 246, 255]; hook.cell.styles.textColor = [29, 78, 216]; }
+            else if (v === 'I') { hook.cell.styles.fillColor = [255, 251, 235]; hook.cell.styles.textColor = [180, 83, 9]; }
+            else if (v === 'D') { hook.cell.styles.fillColor = [245, 243, 255]; hook.cell.styles.textColor = [109, 40, 217]; }
+            else { hook.cell.styles.textColor = [4, 120, 87]; }
+          }
+        }
+      });
+      y = (doc.lastAutoTable?.finalY || y) + 5.5;
+    }
+  }
+
+  if (chronoSessions.length) {
+    if (y > doc.internal.pageSize.getHeight() - 48) { doc.addPage(); y = 16; }
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(8.4);
+    doc.setTextColor(15, 23, 42);
+    doc.text('Riwayat Pertemuan Presensi', mx, y);
+    y += 2.3;
+    const sesRows = chronoSessions.map(ses => {
+      const cnt = { H: 0, S: 0, I: 0, A: 0, D: 0 };
+      students.forEach(st => { const c = ses.records?.[st.id] || 'H'; if (cnt[c] !== undefined) cnt[c]++; });
+      return [`P${ses.meetingNo || '-'}`, formatDateID(ses.date), ses.jp || '-', ses.topic || '-', `H:${cnt.H}  S:${cnt.S}  I:${cnt.I}  A:${cnt.A}  D:${cnt.D}`];
+    });
+    doc.autoTable({
+      startY: y,
+      margin: { top: 14, left: mx, right: mx, bottom: 14 },
+      head: [['Pert.', 'Tanggal', 'JP', 'Topik Pertemuan', 'Ringkasan Kehadiran']],
+      body: sesRows,
+      theme: 'grid',
+      rowPageBreak: 'avoid',
+      styles: { font: 'helvetica', fontSize: 7.7, cellPadding: 1.9, textColor: [15, 23, 42], lineColor: [203, 213, 225] },
+      headStyles: { fillColor: [30, 41, 59], textColor: 255, fontStyle: 'bold', halign: 'center' },
+      columnStyles: { 0: { halign: 'center', cellWidth: 14 }, 1: { halign: 'center', cellWidth: 26 }, 2: { halign: 'center', cellWidth: 14 }, 4: { halign: 'center', cellWidth: 48 } },
+      didParseCell(hook) { if (hook.section === 'head') hook.cell.styles.halign = 'center'; }
+    });
+    y = (doc.lastAutoTable?.finalY || y) + 6;
+  }
+
+  pdfDrawSignatures(doc, y, opts, '3col', cls);
+}
+
+async function pdfBuildAnalysis(doc, opts) {
+  const s = data.settings;
+  const cls = getClass();
+  const sub = getSubject();
+  const kktp = Number(sub?.kktp || 75);
+  const students = getStudents(ui.classId);
+  const rows = students.map(st => ({
+    st,
+    g: calcStudentGrade(st.id, ui.classId, ui.subjectId),
+    tp: calcStudentTPAndDesc(st.id, ui.classId, ui.subjectId)
+  }));
+  const validScores = rows.map(r => r.g.finalScore).filter(v => v !== null);
+  const mean = avg(validScores);
+  const med = median(validScores);
+  const sd = stdDev(validScores);
+  const maxS = validScores.length ? Math.max(...validScores) : null;
+  const minS = validScores.length ? Math.min(...validScores) : null;
+  const tuntas = validScores.filter(v => v >= kktp).length;
+  const remedialRows = rows.filter(r => r.g.finalScore !== null && !r.g.isTuntas).sort((a, b) => a.g.finalScore - b.g.finalScore);
+
+  const pw = doc.internal.pageSize.getWidth();
+  const ph = doc.internal.pageSize.getHeight();
+  const mx = pdfMarginX(opts.orientation);
+  const usable = pw - mx * 2;
+
+  let y = await pdfDrawKop(
+    doc,
+    opts,
+    `ANALISIS NILAI & KETUNTASAN KKTP · ${(sub?.name || '').toUpperCase()}`,
+    `${s.schoolName} · Kelas ${cls?.name || '-'} · Semester ${s.semester} ${s.academicYear} · KKTP: ${kktp}`,
+    `Guru Pengampu: ${s.teacherName} · Bobot Aktif: ${formatWeightSummary(sub)}`
+  );
+  y += 2;
+
+  // 4 kartu statistik vektor
+  const gap = 3;
+  const cardW = (usable - gap * 3) / 4;
+  const kpis = [
+    { lbl: 'RATA-RATA / MEDIAN', val: mean !== null ? String(roundNum(mean, 1)) : '-', sub: `Med: ${med !== null ? roundNum(med, 1) : '-'} · SD: ${validScores.length > 1 ? roundNum(sd, 1) : '-'}`, color: [15, 23, 42] },
+    { lbl: 'TERTINGGI / TERENDAH', val: `${maxS ?? '-'} / ${minS ?? '-'}`, sub: `Rentang: ${maxS !== null && minS !== null ? roundNum(maxS - minS, 1) : '-'} poin`, color: [15, 23, 42] },
+    { lbl: `TUNTAS KKTP (≥ ${kktp})`, val: validScores.length ? `${Math.round((tuntas / validScores.length) * 100)}%` : '-', sub: `${tuntas} dari ${validScores.length} murid`, color: [5, 150, 105] },
+    { lbl: 'PERLU REMEDIAL', val: String(remedialRows.length), sub: `Skor akhir < ${kktp}`, color: remedialRows.length ? [220, 38, 38] : [5, 150, 105] }
+  ];
+  kpis.forEach((k, i) => {
+    const cx = mx + i * (cardW + gap);
+    doc.setFillColor(248, 250, 252);
+    doc.setDrawColor(203, 213, 225);
+    doc.roundedRect(cx, y, cardW, 18, 1.5, 1.5, 'FD');
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(6.5);
+    doc.setTextColor(71, 85, 105);
+    doc.text(k.lbl, cx + 3, y + 4.5);
+    doc.setFontSize(12.5);
+    doc.setTextColor(...k.color);
+    doc.text(k.val, cx + 3, y + 11.4);
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(6.7);
+    doc.setTextColor(100, 116, 139);
+    doc.text(k.sub, cx + 3, y + 15.6);
+  });
+  y += 23;
+
+  // Grafik distribusi vektor & perbandingan antar kelas berdampingan
+  const boxH = 48;
+  const leftW = usable * 0.56 - 2;
+  const rightW = usable * 0.44 - 2;
+  const rightX = mx + leftW + 4;
+
+  doc.setFillColor(255, 255, 255);
+  doc.setDrawColor(203, 213, 225);
+  doc.roundedRect(mx, y, leftW, boxH, 1.6, 1.6, 'FD');
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(8);
+  doc.setTextColor(15, 23, 42);
+  doc.text(`Distribusi Nilai Akhir · ${cls?.name || ''}`, mx + 3.5, y + 5.5);
+
+  const bins = [
+    { label: '< 60', min: 0, max: 59.999, count: 0 },
+    { label: '60-69', min: 60, max: 69.999, count: 0 },
+    { label: '70-79', min: 70, max: 79.999, count: 0 },
+    { label: '80-89', min: 80, max: 89.999, count: 0 },
+    { label: '90-100', min: 90, max: 100.001, count: 0 }
+  ];
+  validScores.forEach(v => { const b = bins.find(x => v >= x.min && v <= x.max); if (b) b.count++; });
+  const maxBin = Math.max(1, ...bins.map(b => b.count));
+  const chartBaseY = y + boxH - 8;
+  const chartMaxH = boxH - 21;
+  const slotW = (leftW - 10) / bins.length;
+  const barW = Math.min(13, slotW - 4);
+  doc.setDrawColor(203, 213, 225);
+  doc.line(mx + 5, chartBaseY, mx + leftW - 5, chartBaseY);
+  bins.forEach((b, i) => {
+    const bh = validScores.length && b.count > 0 ? Math.max(1.2, (b.count / maxBin) * chartMaxH) : 0;
+    const bx = mx + 5 + i * slotW + (slotW - barW) / 2;
+    const by = chartBaseY - bh;
+    const color = b.max < kktp ? [239, 68, 68] : (b.min < kktp ? [245, 158, 11] : [15, 118, 110]);
+    if (bh > 0) {
+      doc.setFillColor(...color);
+      if (bh >= 2) doc.roundedRect(bx, by, barW, bh, 0.7, 0.7, 'F');
+      else doc.rect(bx, by, barW, bh, 'F');
+    }
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(7.1);
+    doc.setTextColor(15, 23, 42);
+    doc.text(String(b.count), bx + barW / 2, by - 1.5, { align: 'center' });
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(6.6);
+    doc.setTextColor(71, 85, 105);
+    doc.text(b.label, bx + barW / 2, chartBaseY + 4, { align: 'center' });
+  });
+
+  // Panel kanan: Perbandingan antar kelas
+  doc.setFillColor(255, 255, 255);
+  doc.setDrawColor(203, 213, 225);
+  doc.roundedRect(rightX, y, rightW, boxH, 1.6, 1.6, 'FD');
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(8);
+  doc.setTextColor(15, 23, 42);
+  doc.text('Perbandingan Antar Kelas', rightX + 3.5, y + 5.5);
+
+  const comp = data.classes.map(c => {
+    const sc = getStudents(c.id).map(st => calcStudentGrade(st.id, c.id, ui.subjectId).finalScore).filter(v => v !== null);
+    return { cls: c, count: sc.length, avg: avg(sc) };
+  }).slice(0, 6);
+  comp.forEach((item, i) => {
+    const ry = y + 12 + i * 5.8;
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(7.2);
+    doc.setTextColor(15, 23, 42);
+    doc.text(`${item.cls.name} (${item.count})`, rightX + 3.5, ry);
+    doc.text(item.avg !== null ? String(roundNum(item.avg, 1)) : '-', rightX + rightW - 3.5, ry, { align: 'right' });
+    doc.setFillColor(226, 232, 240);
+    doc.roundedRect(rightX + 3.5, ry + 1.2, rightW - 7, 2.1, 0.7, 0.7, 'F');
+    const pct = item.avg !== null ? Math.min(1, item.avg / 100) : 0;
+    if (pct > 0) {
+      doc.setFillColor(...(item.avg >= kktp ? [15, 118, 110] : [217, 119, 6]));
+      const fw = (rightW - 7) * pct;
+      if (fw >= 2) doc.roundedRect(rightX + 3.5, ry + 1.2, fw, 2.1, 0.7, 0.7, 'F');
+      else doc.rect(rightX + 3.5, ry + 1.2, fw, 2.1, 'F');
+    }
+  });
+  y += boxH + 6;
+
+  // Tabel ketercapaian TP
+  const tpStats = getTPs(ui.subjectId).map(tp => {
+    const sc = rows.map(r => r.tp.tpScores.find(x => x.tp.id === tp.id)?.score).filter(v => v !== undefined && v !== null);
+    const passed = sc.filter(v => v >= kktp).length;
+    return [tp.code, tp.topic, tp.desc, sc.length ? roundNum(avg(sc), 1) : '-', sc.length ? `${Math.round((passed / sc.length) * 100)}%` : 'Belum diukur'];
+  });
+  if (tpStats.length) {
+    if (y > ph - 45) { doc.addPage(); y = 16; }
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(8.5);
+    doc.setTextColor(15, 23, 42);
+    doc.text('Ketercapaian per Tujuan Pembelajaran (TP)', mx, y);
+    y += 2.4;
+    doc.autoTable({
+      startY: y,
+      margin: { top: 14, left: mx, right: mx, bottom: 14 },
+      head: [['Kode', 'Lingkup Materi', 'Deskripsi Kompetensi', 'Rata TP', 'Tuntas']],
+      body: tpStats,
+      theme: 'grid',
+      rowPageBreak: 'avoid',
+      styles: { font: 'helvetica', fontSize: 7.4, cellPadding: 2, textColor: [15, 23, 42], lineColor: [203, 213, 225] },
+      headStyles: { fillColor: [15, 118, 110], textColor: 255, fontStyle: 'bold', halign: 'center' },
+      columnStyles: { 0: { cellWidth: 16, halign: 'center', fontStyle: 'bold' }, 1: { cellWidth: 34, fontStyle: 'bold' }, 3: { cellWidth: 16, halign: 'center' }, 4: { cellWidth: 20, halign: 'center', fontStyle: 'bold' } },
+      didParseCell(hook) { if (hook.section === 'head') hook.cell.styles.halign = 'center'; }
+    });
+    y = (doc.lastAutoTable?.finalY || y) + 6;
+  }
+
+  // Tabel tindak lanjut remedial
+  if (y > ph - 45) { doc.addPage(); y = 16; }
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(8.5);
+  doc.setTextColor(15, 23, 42);
+  doc.text(`Daftar Tindak Lanjut Remedial (${remedialRows.length} Murid)`, mx, y);
+  y += 2.4;
+  if (remedialRows.length) {
+    doc.autoTable({
+      startY: y,
+      margin: { top: 14, left: mx, right: mx, bottom: 14 },
+      head: [['No', 'Nama Murid', 'Nilai Akhir', 'TP Terendah & Rekomendasi']],
+      body: remedialRows.map((r, i) => [
+        i + 1,
+        r.st.name,
+        r.g.finalScore,
+        r.tp.lowest ? `${r.tp.lowest.tp.code}: Penguatan pada ${r.tp.lowest.tp.topic}` : 'Bimbingan latihan ulang umum pada materi semester ini.'
+      ]),
+      theme: 'grid',
+      rowPageBreak: 'avoid',
+      styles: { font: 'helvetica', fontSize: 7.8, cellPadding: 2.1, textColor: [15, 23, 42], lineColor: [203, 213, 225] },
+      headStyles: { fillColor: [185, 28, 28], textColor: 255, fontStyle: 'bold', halign: 'center' },
+      columnStyles: { 0: { cellWidth: 10, halign: 'center' }, 1: { fontStyle: 'bold', cellWidth: 46 }, 2: { cellWidth: 20, halign: 'center', fontStyle: 'bold', textColor: [220, 38, 38] } },
+      didParseCell(hook) { if (hook.section === 'head') hook.cell.styles.halign = 'center'; }
+    });
+    y = (doc.lastAutoTable?.finalY || y) + 6;
+  } else {
+    doc.setFillColor(236, 253, 245);
+    doc.setDrawColor(167, 243, 208);
+    doc.roundedRect(mx, y, usable, 10, 1.5, 1.5, 'FD');
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(8);
+    doc.setTextColor(4, 120, 87);
+    doc.text(`Seluruh murid yang dinilai telah mencapai KKTP (${kktp}) pada kelas ini.`, mx + 4, y + 6.2);
+    y += 15;
+  }
+
+  pdfDrawSignatures(doc, y, opts, '3col', cls);
+}
+
+async function pdfBuildJournal(doc, opts) {
+  const s = data.settings;
+  const sub = getSubject();
+  const entries = data.journals
+    .filter(j => j.subjectId === ui.subjectId)
+    .sort((a, b) => (a.date || '').localeCompare(b.date || ''));
+  const mx = pdfMarginX(opts.orientation);
+
+  const y = await pdfDrawKop(
+    doc,
+    opts,
+    'JURNAL MENGAJAR GURU MATA PELAJARAN',
+    `${s.schoolName} · Mapel: ${sub?.name || ''} · Guru: ${s.teacherName}`,
+    `Semester ${s.semester} ${s.academicYear} · Total ${entries.length} entri jurnal`
+  );
+
+  doc.autoTable({
+    startY: y,
+    margin: { top: 14, left: mx, right: mx, bottom: 14 },
+    head: [['No', 'Tanggal', 'Kelas / JP', 'Materi & TP', 'Metode / Media', 'Tuntas', 'Refleksi & Tindak Lanjut']],
+    body: entries.map((j, i) => {
+      const cls = getClass(j.classId);
+      const refTl = [j.reflection || '-', j.followup ? `TL: ${j.followup}` : ''].filter(Boolean).join('\n');
+      return [
+        i + 1,
+        formatDateID(j.date),
+        `${cls?.name || '-'}\nJP ${j.jp || '-'}`,
+        `${j.topic}${j.tpCode ? `\n(${j.tpCode})` : ''}`,
+        j.method || '-',
+        `${j.mastery ?? 0}%`,
+        refTl
+      ];
+    }),
+    theme: 'grid',
+    rowPageBreak: 'avoid',
+    styles: { font: 'helvetica', fontSize: 7.7, cellPadding: 2.2, valign: 'top', textColor: [15, 23, 42], lineColor: [203, 213, 225] },
+    headStyles: { fillColor: [15, 118, 110], textColor: 255, fontStyle: 'bold', halign: 'center', valign: 'middle' },
+    alternateRowStyles: { fillColor: [248, 250, 252] },
+    columnStyles: {
+      0: { halign: 'center', cellWidth: 9 },
+      1: { halign: 'center', cellWidth: 23 },
+      2: { halign: 'center', cellWidth: 20 },
+      3: { cellWidth: opts.orientation === 'landscape' ? 46 : 30, fontStyle: 'bold' },
+      4: { cellWidth: opts.orientation === 'landscape' ? 32 : 24 },
+      5: { halign: 'center', cellWidth: 14, fontStyle: 'bold' },
+      6: { cellWidth: 'auto' }
+    },
+    didParseCell(hook) { if (hook.section === 'head') hook.cell.styles.halign = 'center'; }
+  });
+
+  pdfDrawSignatures(doc, (doc.lastAutoTable?.finalY || y) + 7, opts, '2col', null);
+}
+
+async function generatePdfDocument(docType, opts) {
+  const catalog = getPdfDocCatalog(opts.studentId);
+  const meta = catalog[docType];
+  if (!meta) return;
+  if (meta.emptyMsg) {
+    toast(meta.emptyMsg, true);
+    return;
+  }
+
+  const ready = await ensurePdfLibs();
+  if (!ready) {
+    toast('Library PDF (jsPDF) gagal dimuat karena koneksi. Klik "Cetak Dokumen" lalu pilih "Simpan sebagai PDF".', true);
+    return false;
+  }
+
+  const paper = PAPER_SIZES[opts.paperSize] || PAPER_SIZES.a4;
+  const { jsPDF } = window.jspdf;
+  const doc = new jsPDF({
+    orientation: opts.orientation || meta.defaultOrientation,
+    unit: 'mm',
+    format: paper.jsPdf,
+    compress: true
+  });
+
+  if (docType === 'leger') await pdfBuildLeger(doc, opts);
+  else if (docType === 'slip') {
+    const cls = getClass();
+    const sub = getSubject();
+    const students = getStudents(ui.classId);
+    const st = students.find(x => x.id === opts.studentId) || students[0];
+    await pdfDrawSingleSlipPage(doc, st, cls, sub, opts);
+  } else if (docType === 'slip-batch') {
+    const cls = getClass();
+    const sub = getSubject();
+    const students = getStudents(ui.classId);
+    for (let i = 0; i < students.length; i++) {
+      if (i > 0) doc.addPage();
+      await pdfDrawSingleSlipPage(doc, students[i], cls, sub, opts);
+    }
+  } else if (docType === 'assessments') await pdfBuildAssessments(doc, opts);
+  else if (docType === 'attendance') await pdfBuildAttendance(doc, opts);
+  else if (docType === 'analysis') await pdfBuildAnalysis(doc, opts);
+  else if (docType === 'journal') await pdfBuildJournal(doc, opts);
+
+  pdfDrawFooters(doc, meta.label, opts);
+  const filename = `${meta.fileBase}.pdf`;
+  try {
+    const blob = doc.output('blob');
+    downloadBlob(blob, filename, 'application/pdf');
+  } catch (_) {
+    doc.save(filename);
+  }
+  toast(`PDF ${filename} berhasil diunduh.`);
+  return true;
+}
+
+function buildHtmlPrintSignatures(mode = '3col', cls = null, include = true) {
+  if (!include) return '';
+  const s = data.settings;
+  const dateStr = `${esc(s.city || '..............')}, ${esc(formatDateID(s.reportDate))}`;
+  if (mode === '2col') {
+    return `
+      <div class="print-signature cols-2">
+        <div>Mengetahui,<br>Kepala Sekolah<div class="sign-space"></div><strong>${esc(s.principalName || '............................')}</strong>${s.principalNip ? `<br>NIP. ${esc(s.principalNip)}` : ''}</div>
+        <div>${dateStr}<br>Guru Mata Pelajaran<div class="sign-space"></div><strong>${esc(s.teacherName)}</strong>${s.teacherNip ? `<br>NIP. ${esc(s.teacherNip)}` : ''}</div>
+      </div>
+    `;
+  }
+  return `
+    <div class="print-signature">
+      <div>Mengetahui,<br>Kepala Sekolah<div class="sign-space"></div><strong>${esc(s.principalName || '............................')}</strong>${s.principalNip ? `<br>NIP. ${esc(s.principalNip)}` : ''}</div>
+      <div>Mengetahui,<br>Wali Kelas ${esc(cls?.name || '')}<div class="sign-space"></div><strong>${esc(cls?.homeroom || '............................')}</strong></div>
+      <div>${dateStr}<br>Guru Mata Pelajaran<div class="sign-space"></div><strong>${esc(s.teacherName)}</strong>${s.teacherNip ? `<br>NIP. ${esc(s.teacherNip)}` : ''}</div>
+    </div>
+  `;
+}
+
+function buildHtmlPrintHeader(title, metaHtml, includeKop) {
+  const s = data.settings;
+  const useKop = includeKop && s.kopEnabled !== false;
+  if (useKop) {
+    return `${renderKopHTML(s, true)}<div class="kop-doc-title"><h2>${esc(title)}</h2><p>${metaHtml}</p></div>`;
+  }
+  return `<div style="margin-bottom:10px;padding-bottom:6px;border-bottom:2px solid #0f766e"><h2 style="font-size:1.12em;text-transform:uppercase;color:#0f766e">${esc(title)}</h2><p style="font-size:0.84em;color:#334155">${metaHtml}</p></div>`;
+}
+
+function buildHtmlPrintFooter(label, includeFooter = true) {
+  if (!includeFooter) return '';
+  return `
+    <div class="print-doc-footer">
+      <span>Ruang Kelas · ${esc(data.settings.schoolName)} · ${esc(label)}</span>
+      <span>Dicetak ${esc(formatDateID(todayISO()))}</span>
+    </div>
+  `;
+}
+
+function buildCustomPrintMarkup(docType, opts = {}, isPreview = false) {
+  const s = data.settings;
+  const cls = getClass();
+  const sub = getSubject();
+  const stsEnabled = hasSTS(sub);
+  const kktp = Number(sub?.kktp || 75);
+  const students = getStudents(ui.classId);
+  const showFooter = opts.includeFooter !== false;
+  const catalog = getPdfDocCatalog(opts.studentId);
+  const docLabel = catalog[docType]?.label || 'Dokumen';
+
+  if (docType === 'slip') {
+    const st = students.find(x => x.id === opts.studentId) || students[0];
+    return st ? buildSlipInnerHtml(st, cls, sub, { ...opts, showFooter }) : '<p style="text-align:center;color:#64748b">Belum ada data murid.</p>';
+  }
+  if (docType === 'slip-batch') {
+    if (!students.length) return '<p style="text-align:center;color:#64748b">Belum ada data murid.</p>';
+    const list = isPreview ? students.slice(0, 2) : students;
+    return list.map(st => `<div class="print-slip-page">${buildSlipInnerHtml(st, cls, sub, { ...opts, showFooter })}</div>`).join('')
+      + (isPreview && students.length > 2 ? `<div class="pdf-sheet-more-note">Pratinjau menampilkan 2 dari ${students.length} murid. Saat diunduh/dicetak, seluruh ${students.length} slip dibuat masing-masing 1 halaman penuh.</div>` : '');
+  }
+  if (docType === 'leger') {
+    const grades = students.map(st => calcStudentGrade(st.id, ui.classId, ui.subjectId));
+    const attList = students.map(st => calcStudentAttendance(st.id, ui.classId, ui.subjectId));
+    const validF = grades.map(g => g.finalScore).filter(v => v !== null);
+    const tuntasN = validF.filter(v => v >= kktp).length;
+    const avgArr = arr => { const v = avg(arr.filter(x => x !== null)); return v !== null ? roundNum(v, 1) : '-'; };
+    return `
+      ${buildHtmlPrintHeader(
+        `LEGER NILAI MATA PELAJARAN · ${(sub?.name || '').toUpperCase()}`,
+        `${esc(s.schoolName)} · Kelas ${esc(cls?.name || '-')} · Semester ${esc(s.semester)} ${esc(s.academicYear)} · KKTP: ${kktp} · Bobot: ${esc(formatWeightSummary(sub))} · Guru: ${esc(s.teacherName)}`,
+        opts.includeKop
+      )}
+      <div class="table-wrap">
+        <table>
+          <thead><tr>
+            <th>No</th><th>NISN</th><th>Nama Murid</th><th>L/P</th><th>F</th><th>SLM</th>${stsEnabled ? '<th>STS</th>' : ''}<th>SAS</th><th>NA</th><th>Pred</th><th>Status</th><th>Hadir</th><th>Deskripsi Capaian Kompetensi</th>
+          </tr></thead>
+          <tbody>
+            ${students.map((st, i) => {
+              const g = grades[i];
+              const tp = calcStudentTPAndDesc(st.id, ui.classId, ui.subjectId);
+              const att = attList[i];
+              return `<tr>
+                <td align="center">${i + 1}</td>
+                <td align="center">${esc(st.nisn || st.nis || '-')}</td>
+                <td><strong>${esc(st.name)}</strong></td>
+                <td align="center">${esc(st.gender)}</td>
+                <td align="center">${g.avgF ?? '-'}</td>
+                <td align="center">${g.avgS ?? '-'}</td>
+                ${stsEnabled ? `<td align="center">${g.avgSTS ?? '-'}</td>` : ''}
+                <td align="center">${g.avgSAS ?? '-'}</td>
+                <td align="center" class="${g.finalScore === null ? '' : g.isTuntas ? 'print-na' : 'print-low'}">${g.finalScore ?? '-'}</td>
+                <td align="center"><strong>${getPredicate(g.finalScore, kktp)}</strong></td>
+                <td align="center" class="${g.finalScore === null ? '' : g.isTuntas ? 'print-ok' : 'print-low'}">${g.finalScore !== null ? esc(g.status) : '-'}</td>
+                <td align="center">${att.pct !== null ? `${att.pct}%` : '-'}</td>
+                <td style="font-size:0.86em;line-height:1.35">${esc(tp.description)}</td>
+              </tr>`;
+            }).join('')}
+            ${students.length ? `<tr class="print-sum-row">
+              <td colspan="4" align="right">Rata-rata Kelas</td>
+              <td align="center">${avgArr(grades.map(g => g.avgF))}</td>
+              <td align="center">${avgArr(grades.map(g => g.avgS))}</td>
+              ${stsEnabled ? `<td align="center">${avgArr(grades.map(g => g.avgSTS))}</td>` : ''}
+              <td align="center">${avgArr(grades.map(g => g.avgSAS))}</td>
+              <td align="center">${validF.length ? roundNum(avg(validF), 1) : '-'}</td>
+              <td align="center">-</td>
+              <td align="center">${tuntasN}/${validF.length}</td>
+              <td align="center">${attList.some(a => a.pct !== null) ? `${Math.round(avg(attList.map(a => a.pct).filter(x => x !== null)))}%` : '-'}</td>
+              <td>Ketuntasan klasikal: ${validF.length ? Math.round((tuntasN / validF.length) * 100) : 0}% (KKTP ${kktp})</td>
+            </tr>` : ''}
+          </tbody>
+        </table>
+      </div>
+      ${buildHtmlPrintSignatures('3col', cls, opts.includeSignatures)}
+      ${buildHtmlPrintFooter(docLabel, showFooter)}
+    `;
+  }
+  if (docType === 'assessments') {
+    const asList = getAssessments(ui.classId, ui.subjectId);
+    const grades = students.map(st => calcStudentGrade(st.id, ui.classId, ui.subjectId));
+    const compactCls = asList.length > 6 ? 'table-compact' : '';
+    const statRow = (label, fn) => `
+      <tr class="print-sum-row">
+        <td colspan="4" align="right">${esc(label)}</td>
+        ${asList.map(a => {
+          const vals = students.map(st => toNumOrNull(data.scores[st.id]?.[a.id])).filter(v => v !== null);
+          return `<td align="center">${vals.length ? fn(vals) : '-'}</td>`;
+        }).join('')}
+        ${['avgF', 'avgS', ...(stsEnabled ? ['avgSTS'] : []), 'avgSAS', 'finalScore'].map(k => {
+          const vals = grades.map(g => g[k]).filter(v => v !== null);
+          return `<td align="center">${vals.length ? fn(vals) : '-'}</td>`;
+        }).join('')}
+        <td align="center">-</td>
+        <td align="center">-</td>
+      </tr>
+    `;
+    const validFinals = grades.map(g => g.finalScore).filter(v => v !== null);
+    const passed = validFinals.filter(v => v >= kktp).length;
+    return `
+      ${buildHtmlPrintHeader(
+        `DAFTAR NILAI ASESMEN · ${(sub?.name || '').toUpperCase()}`,
+        `${esc(s.schoolName)} · Kelas ${esc(cls?.name || '-')} · Semester ${esc(s.semester)} ${esc(s.academicYear)} · KKTP: ${kktp} · Bobot: ${esc(formatWeightSummary(sub))}`,
+        opts.includeKop
+      )}
+      <div class="table-wrap">
+        <table class="${compactCls}">
+          <thead>
+            <tr>
+              <th rowspan="${asList.length ? 2 : 1}">No</th>
+              <th rowspan="${asList.length ? 2 : 1}">NISN</th>
+              <th rowspan="${asList.length ? 2 : 1}">Nama Murid</th>
+              <th rowspan="${asList.length ? 2 : 1}">L/P</th>
+              ${asList.map(a => `<th>${esc(a.title)}</th>`).join('')}
+              <th rowspan="${asList.length ? 2 : 1}">Rata F</th>
+              <th rowspan="${asList.length ? 2 : 1}">Rata SLM</th>
+              ${stsEnabled ? `<th rowspan="${asList.length ? 2 : 1}">STS</th>` : ''}
+              <th rowspan="${asList.length ? 2 : 1}">SAS</th>
+              <th rowspan="${asList.length ? 2 : 1}">NA</th>
+              <th rowspan="${asList.length ? 2 : 1}">Pred</th>
+              <th rowspan="${asList.length ? 2 : 1}">Status</th>
+            </tr>
+            ${asList.length ? `<tr>${asList.map(a => `<th style="font-size:0.78em;background:#1e293b">${esc(getCategoryLabel(a.category))}</th>`).join('')}</tr>` : ''}
+          </thead>
+          <tbody>
+            ${students.map((st, i) => {
+              const g = grades[i];
+              return `<tr>
+                <td align="center">${i + 1}</td>
+                <td align="center">${esc(st.nisn || st.nis || '-')}</td>
+                <td><strong>${esc(st.name)}</strong></td>
+                <td align="center">${esc(st.gender)}</td>
+                ${asList.map(a => {
+                  const v = toNumOrNull(data.scores[st.id]?.[a.id]);
+                  return `<td align="center" class="${v !== null && v < kktp ? 'print-low' : ''}">${v !== null ? v : '-'}</td>`;
+                }).join('')}
+                <td align="center">${g.avgF ?? '-'}</td>
+                <td align="center">${g.avgS ?? '-'}</td>
+                ${stsEnabled ? `<td align="center">${g.avgSTS ?? '-'}</td>` : ''}
+                <td align="center">${g.avgSAS ?? '-'}</td>
+                <td align="center" class="${g.finalScore === null ? '' : g.isTuntas ? 'print-na' : 'print-low'}">${g.finalScore ?? '-'}</td>
+                <td align="center"><strong>${getPredicate(g.finalScore, kktp)}</strong></td>
+                <td align="center" class="${g.finalScore === null ? '' : g.isTuntas ? 'print-ok' : 'print-low'}">${g.finalScore !== null ? esc(g.status) : '-'}</td>
+              </tr>`;
+            }).join('')}
+            ${students.length ? statRow('Rata-rata Kelas', vals => roundNum(avg(vals), 1)) : ''}
+            ${students.length ? statRow('Nilai Tertinggi', vals => Math.max(...vals)) : ''}
+            ${students.length ? statRow('Nilai Terendah', vals => Math.min(...vals)) : ''}
+            ${students.length ? `<tr class="print-sum-row"><td colspan="${4 + asList.length + (stsEnabled ? 4 : 3)}" align="right">Ketuntasan Klasikal (KKTP ${kktp})</td><td colspan="3" align="center" class="print-ok">${validFinals.length ? `${passed}/${validFinals.length} (${Math.round((passed / validFinals.length) * 100)}%)` : '-'}</td></tr>` : ''}
+          </tbody>
+        </table>
+      </div>
+      ${buildHtmlPrintSignatures('3col', cls, opts.includeSignatures)}
+      ${buildHtmlPrintFooter(docLabel, showFooter)}
+    `;
+  }
+  if (docType === 'attendance') {
+    const sessions = getSessions(ui.classId, ui.subjectId);
+    const chronoSessions = [...sessions].reverse();
+    let sumH = 0, sumS = 0, sumI = 0, sumA = 0, sumD = 0;
+    const pcts = [];
+    const rowsHtml = students.map((st, i) => {
+      const t = calcStudentAttendance(st.id, ui.classId, ui.subjectId);
+      sumH += t.H; sumS += t.S; sumI += t.I; sumA += t.A; sumD += t.D;
+      if (t.pct !== null) pcts.push(t.pct);
+      return `<tr>
+        <td align="center">${i + 1}</td>
+        <td align="center">${esc(st.nis || '-')}</td>
+        <td align="center">${esc(st.nisn || '-')}</td>
+        <td><strong>${esc(st.name)}</strong></td>
+        <td align="center">${esc(st.gender)}</td>
+        <td align="center">${t.H}</td><td align="center">${t.S}</td><td align="center">${t.I}</td>
+        <td align="center" class="${t.A > 0 ? 'print-low' : ''}">${t.A}</td>
+        <td align="center">${t.D}</td><td align="center">${t.total}</td>
+        <td align="center" class="print-na">${t.pct !== null ? `${t.pct}%` : '-'}</td>
+      </tr>`;
+    }).join('');
+
+    let matrixHtml = '';
+    if (chronoSessions.length && opts.includeAttMatrix !== false) {
+      const statusCls = v => v === 'A' ? 'print-low' : v === 'S' ? 'print-att-s' : v === 'I' ? 'print-att-i' : v === 'D' ? 'print-att-d' : '';
+      const chunkSize = opts.orientation === 'landscape' ? 14 : 9;
+      for (let start = 0; start < chronoSessions.length; start += chunkSize) {
+        const slice = chronoSessions.slice(start, start + chunkSize);
+        matrixHtml += `
+          <div class="print-sec-title print-section-gap">${chronoSessions.length > chunkSize ? `Matriks Kehadiran per Pertemuan (Bagian ${Math.floor(start / chunkSize) + 1})` : 'Matriks Kehadiran per Pertemuan'}</div>
+          <div class="table-wrap">
+            <table class="pdf-att-matrix">
+              <thead><tr><th>No</th><th style="text-align:left !important">Nama Murid</th>${slice.map(ses => `<th>P${esc(ses.meetingNo || '-')}<br>${esc(String(ses.date || '').slice(5))}</th>`).join('')}</tr></thead>
+              <tbody>
+                ${students.map((st, idx) => `<tr><td>${idx + 1}</td><td style="text-align:left !important"><strong>${esc(st.name)}</strong></td>${slice.map(ses => { const v = ses.records?.[st.id] || 'H'; return `<td class="${statusCls(v)}">${esc(v)}</td>`; }).join('')}</tr>`).join('')}
+              </tbody>
+            </table>
+          </div>
+        `;
+      }
+    }
+
+    const sesTable = chronoSessions.length ? `
+      <div class="print-sec-title print-section-gap">Riwayat Pertemuan Presensi</div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Pert.</th><th>Tanggal</th><th>JP</th><th>Topik Pertemuan</th><th>Ringkasan Kehadiran</th></tr></thead>
+          <tbody>
+            ${chronoSessions.map(ses => {
+              const cnt = { H: 0, S: 0, I: 0, A: 0, D: 0 };
+              students.forEach(st => { const c = ses.records?.[st.id] || 'H'; if (cnt[c] !== undefined) cnt[c]++; });
+              return `<tr><td align="center">P${esc(ses.meetingNo || '-')}</td><td align="center">${esc(formatDateID(ses.date))}</td><td align="center">${esc(ses.jp || '-')}</td><td>${esc(ses.topic || '-')}</td><td align="center">H:${cnt.H} S:${cnt.S} I:${cnt.I} A:${cnt.A} D:${cnt.D}</td></tr>`;
+            }).join('')}
+          </tbody>
+        </table>
+      </div>
+    ` : '';
+
+    return `
+      ${buildHtmlPrintHeader(
+        `REKAP PRESENSI MATA PELAJARAN · ${(sub?.name || '').toUpperCase()}`,
+        `${esc(s.schoolName)} · Kelas ${esc(cls?.name || '-')} · Semester ${esc(s.semester)} ${esc(s.academicYear)} · Total ${sessions.length} pertemuan`,
+        opts.includeKop
+      )}
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>No</th><th>NIS</th><th>NISN</th><th>Nama Murid</th><th>L/P</th><th>H</th><th>S</th><th>I</th><th>A</th><th>D</th><th>Total</th><th>Hadir (%)</th></tr></thead>
+          <tbody>
+            ${rowsHtml}
+            ${students.length ? `<tr class="print-sum-row"><td colspan="5" align="right">Total / Rata-rata Kelas</td><td align="center">${sumH}</td><td align="center">${sumS}</td><td align="center">${sumI}</td><td align="center">${sumA}</td><td align="center">${sumD}</td><td align="center">${sessions.length}</td><td align="center">${pcts.length ? `${Math.round(avg(pcts))}%` : '-'}</td></tr>` : ''}
+          </tbody>
+        </table>
+      </div>
+      ${matrixHtml}
+      ${sesTable}
+      ${buildHtmlPrintSignatures('3col', cls, opts.includeSignatures)}
+      ${buildHtmlPrintFooter(docLabel, showFooter)}
+    `;
+  }
+  if (docType === 'analysis') {
+    const rows = students.map(st => ({ st, g: calcStudentGrade(st.id, ui.classId, ui.subjectId), tp: calcStudentTPAndDesc(st.id, ui.classId, ui.subjectId) }));
+    const valid = rows.map(r => r.g.finalScore).filter(v => v !== null);
+    const mean = avg(valid);
+    const med = median(valid);
+    const sd = stdDev(valid);
+    const tuntas = valid.filter(v => v >= kktp).length;
+    const rem = rows.filter(r => r.g.finalScore !== null && !r.g.isTuntas).sort((a, b) => a.g.finalScore - b.g.finalScore);
+    const bins = [
+      { label: '< 60', min: 0, max: 59.999, count: 0 },
+      { label: '60-69', min: 60, max: 69.999, count: 0 },
+      { label: '70-79', min: 70, max: 79.999, count: 0 },
+      { label: '80-89', min: 80, max: 89.999, count: 0 },
+      { label: '90-100', min: 90, max: 100.001, count: 0 }
+    ];
+    valid.forEach(v => { const b = bins.find(x => v >= x.min && v <= x.max); if (b) b.count++; });
+    const compHtml = data.classes.slice(0, 6).map(c => {
+      const sc = getStudents(c.id).map(st => calcStudentGrade(st.id, c.id, ui.subjectId).finalScore).filter(v => v !== null);
+      const cAvg = avg(sc);
+      const pct = cAvg !== null ? Math.min(100, cAvg) : 0;
+      return `
+        <div class="print-comp-row">
+          <div class="print-comp-row-top"><span>${esc(c.name)} (${sc.length})</span><span>${cAvg !== null ? roundNum(cAvg, 1) : '-'}</span></div>
+          <div class="print-comp-track"><div class="print-comp-fill ${cAvg !== null && cAvg < kktp ? 'warn' : ''}" style="width:${pct}%"></div></div>
+        </div>
+      `;
+    }).join('');
+    const tpRows = getTPs(ui.subjectId).map(tp => {
+      const sc = rows.map(r => r.tp.tpScores.find(x => x.tp.id === tp.id)?.score).filter(v => v !== undefined && v !== null);
+      const passed = sc.filter(v => v >= kktp).length;
+      return `<tr><td align="center"><strong>${esc(tp.code)}</strong></td><td><strong>${esc(tp.topic)}</strong></td><td>${esc(tp.desc)}</td><td align="center">${sc.length ? roundNum(avg(sc), 1) : '-'}</td><td align="center">${sc.length ? `${Math.round((passed / sc.length) * 100)}%` : 'Belum diukur'}</td></tr>`;
+    }).join('');
+    return `
+      ${buildHtmlPrintHeader(
+        `ANALISIS NILAI & KETUNTASAN KKTP · ${(sub?.name || '').toUpperCase()}`,
+        `${esc(s.schoolName)} · Kelas ${esc(cls?.name || '-')} · Semester ${esc(s.semester)} ${esc(s.academicYear)} · KKTP: ${kktp}`,
+        opts.includeKop
+      )}
+      <div class="print-kpi-grid">
+        <div class="print-kpi"><small>RATA-RATA / MEDIAN</small><b>${mean !== null ? roundNum(mean, 1) : '-'}</b><span>Med: ${med !== null ? roundNum(med, 1) : '-'} · SD: ${valid.length > 1 ? roundNum(sd, 1) : '-'}</span></div>
+        <div class="print-kpi"><small>TERTINGGI / TERENDAH</small><b>${valid.length ? Math.max(...valid) : '-'} / ${valid.length ? Math.min(...valid) : '-'}</b><span>Rentang skor kelas</span></div>
+        <div class="print-kpi"><small>TUNTAS KKTP (≥ ${kktp})</small><b style="color:#059669">${valid.length ? Math.round((tuntas / valid.length) * 100) + '%' : '-'}</b><span>${tuntas} dari ${valid.length} murid</span></div>
+        <div class="print-kpi"><small>PERLU REMEDIAL</small><b style="color:${rem.length ? '#dc2626' : '#059669'}">${rem.length}</b><span>Skor akhir &lt; ${kktp}</span></div>
+      </div>
+      <div class="print-analysis-grid">
+        <div class="print-box"><h4>Distribusi Nilai Akhir · ${esc(cls?.name || '')}</h4>${buildDistributionSVG(bins, kktp)}</div>
+        <div class="print-box"><h4>Perbandingan Antar Kelas</h4>${compHtml}</div>
+      </div>
+      ${tpRows ? `<div class="print-sec-title">Ketercapaian per Tujuan Pembelajaran (TP)</div><table><thead><tr><th>Kode</th><th>Lingkup Materi</th><th>Deskripsi Kompetensi</th><th>Rata TP</th><th>Tuntas</th></tr></thead><tbody>${tpRows}</tbody></table>` : ''}
+      <div class="print-sec-title">Daftar Tindak Lanjut Remedial (${rem.length} Murid)</div>
+      ${rem.length ? `<table><thead><tr><th>No</th><th>Nama Murid</th><th>Nilai Akhir</th><th>TP Terendah &amp; Rekomendasi</th></tr></thead><tbody>${rem.map((r, i) => `<tr><td align="center">${i + 1}</td><td><strong>${esc(r.st.name)}</strong></td><td align="center" class="print-low">${r.g.finalScore}</td><td>${r.tp.lowest ? `<b>${esc(r.tp.lowest.tp.code)}:</b> Penguatan pada ${esc(r.tp.lowest.tp.topic)}` : 'Bimbingan latihan ulang umum.'}</td></tr>`).join('')}</tbody></table>` : `<p style="font-size:0.86em;color:#047857;font-weight:600">Seluruh murid yang dinilai telah mencapai KKTP (${kktp}).</p>`}
+      ${buildHtmlPrintSignatures('3col', cls, opts.includeSignatures)}
+      ${buildHtmlPrintFooter(docLabel, showFooter)}
+    `;
+  }
+  if (docType === 'journal') {
+    const entries = data.journals.filter(j => j.subjectId === ui.subjectId).sort((a, b) => (a.date || '').localeCompare(b.date || ''));
+    return `
+      ${buildHtmlPrintHeader(
+        'JURNAL MENGAJAR GURU MATA PELAJARAN',
+        `${esc(s.schoolName)} · Mapel: ${esc(sub?.name || '')} · Guru: ${esc(s.teacherName)} · Semester ${esc(s.semester)} ${esc(s.academicYear)}`,
+        opts.includeKop
+      )}
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>No</th><th>Tanggal</th><th>Kelas / JP</th><th>Materi &amp; TP</th><th>Metode / Media</th><th>Tuntas</th><th>Refleksi &amp; Tindak Lanjut</th></tr></thead>
+          <tbody>${entries.map((j, i) => {
+            const jCls = getClass(j.classId);
+            return `<tr>
+              <td align="center">${i + 1}</td>
+              <td align="center">${esc(formatDateID(j.date))}</td>
+              <td align="center"><b>${esc(jCls?.name || '-')}</b><br>JP ${esc(j.jp || '-')}</td>
+              <td><strong>${esc(j.topic)}</strong>${j.tpCode ? `<br><small>${esc(j.tpCode)}</small>` : ''}</td>
+              <td>${esc(j.method || '-')}</td>
+              <td align="center">${j.mastery ?? 0}%</td>
+              <td>${esc(j.reflection || '-')}${j.followup ? `<br><b>TL:</b> ${esc(j.followup)}` : ''}</td>
+            </tr>`;
+          }).join('')}</tbody>
+        </table>
+      </div>
+      ${buildHtmlPrintSignatures('2col', null, opts.includeSignatures)}
+      ${buildHtmlPrintFooter(docLabel, showFooter)}
+    `;
+  }
+  return '';
+}
+
+function cleanupCustomPrint() {
+  document.body.classList.remove('printing-custom');
+  document.getElementById('dynamic-print-page')?.remove();
+  const root = document.getElementById('print-custom-root');
+  if (root) root.innerHTML = '';
+}
+
+function printViaBrowser(docType, opts) {
+  const catalog = getPdfDocCatalog(opts.studentId);
+  const meta = catalog[docType];
+  if (!meta) return;
+  if (meta.emptyMsg) {
+    toast(meta.emptyMsg, true);
+    return;
+  }
+  cleanupCustomPrint();
+  const paper = PAPER_SIZES[opts.paperSize] || PAPER_SIZES.a4;
+  const isLand = opts.orientation === 'landscape';
+  const pageSizeCss = isLand ? `${paper.cssH} ${paper.cssW}` : `${paper.cssW} ${paper.cssH}`;
+
+  const dynStyle = document.createElement('style');
+  dynStyle.id = 'dynamic-print-page';
+  dynStyle.textContent = `@media print { @page { size: ${pageSizeCss}; margin: 9mm 10mm; } }`;
+  document.head.appendChild(dynStyle);
+
+  const root = document.getElementById('print-custom-root');
+  if (root) {
+    root.innerHTML = buildCustomPrintMarkup(docType, opts, false);
+    document.body.classList.add('printing-custom');
+  }
+
+  window.addEventListener('afterprint', cleanupCustomPrint, { once: true });
+  setTimeout(() => {
+    try {
+      window.print();
+    } catch (err) {
+      cleanupCustomPrint();
+      toast('Dialog cetak browser tidak tersedia. Gunakan tombol "Unduh PDF (.pdf)".', true);
+    }
+  }, 140);
+}
+
+function openPrintPdfModal(initialDoc = 'reports') {
+  const resolvedDoc = initialDoc === 'reports'
+    ? (ui.reportTab === 'slip' ? 'slip' : 'leger')
+    : initialDoc;
+  const students = getStudents(ui.classId);
+  const initialStudentId = students.some(s => s.id === ui.reportStudentId) ? ui.reportStudentId : (students[0]?.id || '');
+  const catalog = getPdfDocCatalog(initialStudentId);
+  const activeMeta = catalog[resolvedDoc] || catalog.leger;
+  const pdfReady = isPdfLibReady();
+  const hasAttSessions = getSessions(ui.classId, ui.subjectId).length > 0;
+
+  openDialog(
+    'Cetak / Unduh Format PDF Rapi',
+    `
+      <div class="pdf-modal-layout">
+        <div class="pdf-controls">
+          <div class="pdf-status-note ${pdfReady ? '' : 'warn'}" id="pdf-lib-status">
+            <strong>${pdfReady ? '✓ Siap PDF' : '⏳ Otomatis'}</strong>
+            <span>${pdfReady
+              ? 'Unduhan PDF vektor tajam siap digunakan (kop surat, logo, tabel berulang, dan nomor halaman).'
+              : 'Sistem akan memuat modul PDF otomatis saat tombol Unduh diklik. Cetak via browser juga selalu tersedia.'}</span>
+          </div>
+
+          <form id="print-pdf-form" class="stack" style="gap:10px">
+            <div class="field">
+              <label for="pdf-doc-type">Jenis Dokumen</label>
+              <select id="pdf-doc-type" name="docType" class="select">
+                ${Object.entries(catalog).map(([key, item]) => `
+                  <option value="${esc(key)}" ${key === resolvedDoc ? 'selected' : ''}>${esc(item.label)}</option>
+                `).join('')}
+              </select>
+            </div>
+
+            <div class="field" id="pdf-student-wrap" style="display:${resolvedDoc === 'slip' ? 'flex' : 'none'}">
+              <label for="pdf-student-select">Pilih Murid (Slip Laporan)</label>
+              <select id="pdf-student-select" name="studentId" class="select">
+                ${students.length
+                  ? students.map(st => `<option value="${esc(st.id)}" ${st.id === initialStudentId ? 'selected' : ''}>${esc(st.name)}</option>`).join('')
+                  : '<option value="">Belum ada murid</option>'}
+              </select>
+            </div>
+
+            <div class="form-grid" style="gap:10px">
+              <div class="field">
+                <label for="pdf-paper">Ukuran Kertas</label>
+                <select id="pdf-paper" name="paperSize" class="select">
+                  <option value="a4" selected>${esc(PAPER_SIZES.a4.label)}</option>
+                  <option value="f4">${esc(PAPER_SIZES.f4.label)}</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="pdf-orientation">Orientasi</label>
+                <select id="pdf-orientation" name="orientation" class="select">
+                  <option value="landscape" ${activeMeta.defaultOrientation === 'landscape' ? 'selected' : ''}>Lanskap</option>
+                  <option value="portrait" ${activeMeta.defaultOrientation === 'portrait' ? 'selected' : ''}>Potret</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="field" style="gap:7px;padding:10px 12px;border:1px solid var(--border);border-radius:10px;background:var(--surface-subtle)">
+              <label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-weight:600;color:var(--ink)">
+                <input type="checkbox" id="pdf-inc-kop" name="includeKop" value="1" ${data.settings.kopEnabled !== false ? 'checked' : ''}>
+                <span>Sertakan Kop Surat &amp; Logo</span>
+              </label>
+              <label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-weight:600;color:var(--ink)">
+                <input type="checkbox" id="pdf-inc-sign" name="includeSignatures" value="1" checked>
+                <span>Sertakan Blok Tanda Tangan</span>
+              </label>
+              <label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-weight:600;color:var(--ink)">
+                <input type="checkbox" id="pdf-inc-footer" name="includeFooter" value="1" checked>
+                <span>Sertakan Footer &amp; Nomor Halaman</span>
+              </label>
+              <label id="pdf-att-matrix-wrap" style="display:${resolvedDoc === 'attendance' && hasAttSessions ? 'flex' : 'none'};align-items:center;gap:8px;cursor:pointer;font-weight:600;color:var(--ink)">
+                <input type="checkbox" id="pdf-inc-att-matrix" name="includeAttMatrix" value="1" checked>
+                <span>Sertakan Matriks per Pertemuan (P1, P2, ...)</span>
+              </label>
+            </div>
+          </form>
+
+          <div id="pdf-orient-hint" class="pdf-hint-warn" style="display:none"></div>
+
+          <div class="pdf-preview-box" id="pdf-meta-hint">
+            File unduhan: <strong>${esc(activeMeta.fileBase)}.pdf</strong>
+            ${activeMeta.emptyMsg ? `<div style="color:var(--danger);margin-top:4px;font-weight:600">${esc(activeMeta.emptyMsg)}</div>` : ''}
+          </div>
+        </div>
+
+        <div class="pdf-preview-wrap">
+          <div class="pdf-preview-bar">
+            <span>Pratinjau Tata Letak Dokumen</span>
+            <span class="badge badge-muted" id="pdf-preview-badge">A4 · ${activeMeta.defaultOrientation === 'landscape' ? 'Lanskap' : 'Potret'}</span>
+          </div>
+          <div class="pdf-preview-stage">
+            <div class="pdf-sheet ${activeMeta.defaultOrientation}" id="pdf-live-sheet"></div>
+          </div>
+        </div>
+      </div>
+    `,
+    `
+      <button type="button" class="btn" data-dialog-close>Batal</button>
+      <button type="button" class="btn" id="pdf-browser-print-btn">🖨 Cetak Dokumen</button>
+      <button type="button" class="btn btn-primary" id="pdf-download-btn">↓ Unduh PDF (.pdf)</button>
+    `,
+    'xlarge'
+  );
+
+  const docSel = document.getElementById('pdf-doc-type');
+  const studentWrap = document.getElementById('pdf-student-wrap');
+  const studentSel = document.getElementById('pdf-student-select');
+  const paperSel = document.getElementById('pdf-paper');
+  const orientSel = document.getElementById('pdf-orientation');
+  const kopCb = document.getElementById('pdf-inc-kop');
+  const signCb = document.getElementById('pdf-inc-sign');
+  const footerCb = document.getElementById('pdf-inc-footer');
+  const attMatrixWrap = document.getElementById('pdf-att-matrix-wrap');
+  const attMatrixCb = document.getElementById('pdf-inc-att-matrix');
+  const orientHint = document.getElementById('pdf-orient-hint');
+  const hintBox = document.getElementById('pdf-meta-hint');
+  const previewBadge = document.getElementById('pdf-preview-badge');
+  const liveSheet = document.getElementById('pdf-live-sheet');
+  const dlBtn = document.getElementById('pdf-download-btn');
+  const prBtn = document.getElementById('pdf-browser-print-btn');
+
+  const getOpts = () => ({
+    paperSize: paperSel.value,
+    orientation: orientSel.value,
+    includeKop: kopCb.checked,
+    includeSignatures: signCb.checked,
+    includeFooter: footerCb.checked,
+    includeAttMatrix: attMatrixCb ? attMatrixCb.checked : true,
+    studentId: studentSel ? studentSel.value : initialStudentId
+  });
+
+  const syncPreview = () => {
+    const docType = docSel.value;
+    const opts = getOpts();
+    const info = getPdfDocCatalog(opts.studentId)[docType];
+    if (!info) return;
+
+    studentWrap.style.display = docType === 'slip' ? 'flex' : 'none';
+    if (attMatrixWrap) attMatrixWrap.style.display = (docType === 'attendance' && hasAttSessions) ? 'flex' : 'none';
+
+    const asCount = getAssessments(ui.classId, ui.subjectId).length;
+    let warnText = '';
+    if (opts.orientation === 'portrait' && (docType === 'leger' || (docType === 'assessments' && asCount > 4) || docType === 'journal')) {
+      warnText = 'Saran: Tabel ini memiliki banyak kolom sehingga akan jauh lebih lega dan rapi dalam orientasi Lanskap.';
+    }
+    orientHint.style.display = warnText ? 'block' : 'none';
+    orientHint.textContent = warnText;
+
+    hintBox.innerHTML = `File unduhan: <strong>${esc(info.fileBase)}.pdf</strong>${info.emptyMsg ? `<div style="color:var(--danger);margin-top:4px;font-weight:600">${esc(info.emptyMsg)}</div>` : ''}`;
+    previewBadge.textContent = `${opts.paperSize.toUpperCase()} · ${opts.orientation === 'landscape' ? 'Lanskap' : 'Potret'}`;
+    liveSheet.className = `pdf-sheet ${opts.orientation}`;
+    liveSheet.innerHTML = info.emptyMsg
+      ? `<div class="empty-state" style="padding:40px 16px"><h3>Belum ada data</h3><p>${esc(info.emptyMsg)}</p></div>`
+      : buildCustomPrintMarkup(docType, opts, true);
+  };
+
+  docSel.addEventListener('change', () => {
+    const info = getPdfDocCatalog(studentSel?.value)[docSel.value];
+    if (info) orientSel.value = info.defaultOrientation;
+    syncPreview();
+  });
+
+  [studentSel, paperSel, orientSel, kopCb, signCb, footerCb, attMatrixCb].filter(Boolean).forEach(el => {
+    el.addEventListener('change', () => {
+      if (el === studentSel && studentSel.value) ui.reportStudentId = studentSel.value;
+      syncPreview();
+    });
+  });
+
+  prBtn.addEventListener('click', () => {
+    const docType = docSel.value;
+    const opts = getOpts();
+    closeDialog();
+    printViaBrowser(docType, opts);
+  });
+
+  dlBtn.addEventListener('click', async () => {
+    const docType = docSel.value;
+    const opts = getOpts();
+    const origText = dlBtn.textContent;
+    dlBtn.disabled = true;
+    dlBtn.textContent = 'Menyiapkan PDF...';
+    try {
+      const ok = await generatePdfDocument(docType, opts);
+      if (ok) closeDialog();
+    } catch (err) {
+      console.error('Gagal membuat PDF:', err);
+      toast('Gagal membuat file PDF: ' + (err.message || 'Coba gunakan tombol Cetak Dokumen.'), true);
+    } finally {
+      dlBtn.disabled = false;
+      dlBtn.textContent = origText;
+    }
+  });
+
+  syncPreview();
+}
+
+/* =========================================================
    18. DELEGASI EVENT (CLICK, INPUT, CHANGE, SUBMIT, KEYDOWN)
    ========================================================= */
 document.addEventListener('click', async e => {
@@ -6729,7 +8838,7 @@ document.addEventListener('click', async e => {
   switch (action) {
     case 'backup': backupJSON(); break;
     case 'restore': document.getElementById('json-file').click(); break;
-    case 'print-page': window.print(); break;
+    case 'print-page': openPrintPdfModal(actEl.dataset.doc || ui.route || 'reports'); break;
     case 'open-add-class': openClassModal(); break;
     case 'edit-class': openClassModal(getClass(id)); break;
     case 'delete-class-modal': {
